@@ -15,7 +15,9 @@ import Core
 /// running the main app.
 public final class ArchivePreviewViewController: NSViewController {
     private let contentViewController = ContentViewController()
-    private var state: ArchiveState?
+    private(set) var state: ArchiveState?
+    /// Where the settings are read: the app group's, or a test's own.
+    var defaults: UserDefaults = .macPackerShared
 
     /// The archive's security-scoped access, held for as long as the preview is
     /// on screen. Expanding a nested archive re-reads the file long after
@@ -139,7 +141,7 @@ public final class ArchivePreviewViewController: NSViewController {
         loadGeneration += 1
         let generation = loadGeneration
 
-        let state = ArchivePreviewLoader.makeState()
+        let state = ArchivePreviewLoader.makeState(defaults: defaults)
         state.passwordProvider = { [weak self] request in
             await self?.requestPassword(request, generation: generation) ?? nil
         }
@@ -180,9 +182,10 @@ public final class ArchivePreviewViewController: NSViewController {
         if let error = state.error {
             PreviewLog.general.error("Preview load failed", context: ["error": error])
             showMessage("Couldn’t read this archive.\n\(error)")
-        } else if state.root == nil || (state.root?.children?.isEmpty ?? true) {
-            // Opened without an error but produced no listable entries — surface
-            // it instead of rendering a silent, empty list.
+        } else if state.root.map({ state.listedChildren(of: $0).isEmpty }) ?? true {
+            // Opened without an error but nothing to list — no entries, or hidden
+            // ones alone while hidden files aren't shown: surface it instead of
+            // rendering a silent, empty list (#251 H5).
             showMessage("No entries read from this archive.\nentries: \(entryCount)")
         } else {
             hideMessage()
@@ -241,6 +244,9 @@ public final class ArchivePreviewViewController: NSViewController {
         readyContinuation?.resume()
         readyContinuation = nil
     }
+
+    /// The message shown in place of the list, nil while there is none.
+    var message: String? { messageLabel.isHidden ? nil : messageLabel.stringValue }
 
     private func showMessage(_ text: String) {
         messageLabel.stringValue = text
