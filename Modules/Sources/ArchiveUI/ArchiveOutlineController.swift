@@ -311,7 +311,11 @@ public final class ArchiveOutlineController: NSViewController {
             openBeforeSearch = nil
             for item in open { outlineView.expandItem(item) }
         }
-        for names in openBeforeReread { expandRow(at: names) }
+        for names in openBeforeReread {
+            if let item = state?.entry(atNamesFromTop: names), outlineView.row(forItem: item) >= 0 {
+                outlineView.expandItem(item)
+            }
+        }
         // An archive holding a single folder at its top opens it in the tree,
         // one click less to what it holds (#251 A1). Once per archive opened:
         // not on a save's rereading, which keeps what was left open or shut.
@@ -323,28 +327,6 @@ public final class ArchiveOutlineController: NSViewController {
             }
         }
         applySelection()
-    }
-
-    /// The names of the rows from the top of the list down to `item`, read
-    /// off the rows themselves, which still hold the entries of before.
-    private func namesOfRow(_ item: ArchiveItem) -> [String] {
-        var names = [item.name]
-        var parent = outlineView.parent(forItem: item)
-        while let row = parent as? ArchiveItem {
-            names.insert(row.name, at: 0)
-            parent = outlineView.parent(forItem: row)
-        }
-        return names
-    }
-
-    /// Opens the row those names lead to, if the list still has it.
-    private func expandRow(at names: [String]) {
-        var item: ArchiveItem?
-        for name in names {
-            guard let next = children(of: item).first(where: { $0.name == name && $0 !== parentRow }) else { return }
-            outlineView.expandItem(next)
-            item = next
-        }
     }
 
     /// The folders and archives inside that are open, outer ones first.
@@ -419,8 +401,8 @@ public final class ArchiveOutlineController: NSViewController {
             .filter { $0 }
             .sink { [weak self] _ in
                 MainActor.assumeIsolated {
-                    guard let self else { return }
-                    self.openAtSave = self.openItems().map(self.namesOfRow)
+                    guard let self, let state = self.state else { return }
+                    self.openAtSave = self.openItems().compactMap(state.namesFromTop(of:))
                 }
             }
             .store(in: &subscriptions)
@@ -716,12 +698,7 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
     }
 
     private func isInside(_ item: ArchiveItem, _ folder: ArchiveItem) -> Bool {
-        var parent = outlineView.parent(forItem: item)
-        while let current = parent as? ArchiveItem {
-            if current === folder { return true }
-            parent = outlineView.parent(forItem: current)
-        }
-        return false
+        state?.pathUp(from: item).dropFirst().contains { $0 === folder } ?? false
     }
 
     private func beginDragOver(_ info: NSDraggingInfo) {

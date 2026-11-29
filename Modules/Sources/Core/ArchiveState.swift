@@ -1138,31 +1138,22 @@ extension ArchiveState {
     /// One opened is judged by the engine that read it; one not read yet (still
     /// closed, or locked to a drag), by whether any engine writes its format.
     public func archiveThatCantBeChanged(down folder: ArchiveItem) -> ArchiveItem? {
-        var blocking: ArchiveItem?
-        var node: ArchiveItem? = folder
-        while let current = node, current.type != .root {
+        pathUp(from: folder).last { current in
             if current.archiveTypeId != nil, current.children != nil {
-                if !editableNested.contains(current.id) { blocking = current }
-            } else if current.type == .file, current.children == nil,
-                      let detected = archiveTypeDetector.detectByExtension(for: URL(fileURLWithPath: current.name), considerComposition: true),
-                      detected.composition != nil || !detected.type.engines.contains(where: { $0.canEdit }) {
-                // a compound (tar.gz) is never written in place
-                blocking = current
+                return !editableNested.contains(current.id)
             }
-            node = current.parent.flatMap { entries[$0] }
+            guard current.type == .file, current.children == nil,
+                  let detected = archiveTypeDetector.detectByExtension(for: URL(fileURLWithPath: current.name), considerComposition: true)
+            else { return false }
+            // a compound (tar.gz) is never written in place
+            return detected.composition != nil || !detected.type.engines.contains { $0.canEdit }
         }
-        return blocking
     }
 
     /// The archive opened within this one that `folder` lies in, or is: its
     /// changes are written into it. Nil for this archive itself.
     private func archive(holding folder: ArchiveItem) -> ArchiveItem? {
-        var node: ArchiveItem? = folder
-        while let current = node, current.type != .root {
-            if current.archiveTypeId != nil { return current }
-            node = current.parent.flatMap { entries[$0] }
-        }
-        return nil
+        pathUp(from: folder).first { $0.archiveTypeId != nil }
     }
 
     /// The pending changes of `archive`, this one's for nil.
@@ -2374,15 +2365,7 @@ extension ArchiveState {
     private func writeBackNestedArchives(into scratch: URL, cancel: ExtractionCancelFlag?) async throws -> [ArchiveUpdateItem] {
         var nested = nestedDiffs.filter { !$0.value.isEmpty }
         var own = diff
-        let depth = { [self] (id: UUID) -> Int in
-            var count = 0
-            var node = entries[id]
-            while let current = node, current.type != .root {
-                count += 1
-                node = current.parent.flatMap { entries[$0] }
-            }
-            return count
-        }
+        let depth = { [self] (id: UUID) in entries[id].map { pathUp(from: $0).count } ?? 0 }
         while let id = nested.keys.max(by: { depth($0) < depth($1) }), let changes = nested.removeValue(forKey: id) {
             guard let inner = entries[id], let source = inner.url, let index = inner.index, let path = inner.virtualPath else {
                 throw ArchiveError.saveRefused("An archive inside this one could not be written back.")
@@ -2423,18 +2406,23 @@ extension ArchiveState {
     /// The names from the top level down to `item`, `["docs", "sub"]`; empty
     /// for the top itself. Nil for an entry no longer in the archive.
     public func namesFromTop(of item: ArchiveItem) -> [String]? {
-        var names: [String] = []
-        var node: ArchiveItem? = item
-        while let current = node, current.type != .root {
-            names.insert(current.name, at: 0)
-            guard let parent = current.parent else { return nil }
-            node = entries[parent]
-        }
-        return node == nil ? nil : names
+        let path = pathUp(from: item)
+        guard let outermost = path.last else { return [] }
+        // the way up reaches the top, unless an entry on it is gone
+        guard outermost.parent.flatMap({ entries[$0] })?.type == .root else { return nil }
+        return path.reversed().map(\.name)
+    }
+
+    /// `item` and each folder and archive inside above it, nearest first, the
+    /// top level left out: the way up the tree. It stops at an entry no longer
+    /// in the archive.
+    public func pathUp(from item: ArchiveItem) -> [ArchiveItem] {
+        sequence(first: item) { [entries] in $0.parent.flatMap { entries[$0] } }
+            .prefix { $0.type != .root }
     }
 
     /// The entry those names lead to from the top level, if it is there.
-    func entry(atNamesFromTop names: [String]) -> ArchiveItem? {
+    public func entry(atNamesFromTop names: [String]) -> ArchiveItem? {
         var node = root
         for name in names {
             node = (node?.children ?? []).lazy.compactMap { self.entries[$0] }.first { $0.name == name }
@@ -2449,14 +2437,7 @@ extension ArchiveState {
     /// needs none of this, its batches take each entry once already.
     public func withoutNested(_ items: [ArchiveItem]) -> [ArchiveItem] {
         let ids = Set(items.map(\.id))
-        return items.filter { item in
-            var parent = item.parent
-            while let id = parent {
-                if ids.contains(id) { return false }
-                parent = entries[id]?.parent
-            }
-            return true
-        }
+        return items.filter { item in !pathUp(from: item).dropFirst().contains { ids.contains($0.id) } }
     }
 
     /// What the list has selected, by entry rather than by row: the toolbar,
