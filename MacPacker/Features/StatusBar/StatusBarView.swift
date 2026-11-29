@@ -114,7 +114,7 @@ struct StatusBarView: View {
                     } else {
                         Text(.commonItemCount(archiveState.itemCount))
                         if let uncompressedSize = archiveState.uncompressedSize {
-                            Text(verbatim: " • \(SystemHelper.shared.format(bytes: uncompressedSize))")
+                            Text(verbatim: " • \(EntryText.size(uncompressedSize))")
                         }
 
                         Spacer()
@@ -128,7 +128,7 @@ struct StatusBarView: View {
                         } else {
                             Text(.commonSelectedCount(archiveState.selectedItems.count))
                             Text(verbatim: " • ")
-                            Text(verbatim: "\(SystemHelper.shared.format(bytes: archiveState.selectedItems.reduce(into: 0) { $0 += $1.uncompressedSize }))")
+                            Text(verbatim: "\(EntryText.size(archiveState.selectedItems.reduce(into: 0) { $0 += $1.uncompressedSize }))")
                         }
                     }
                 }
