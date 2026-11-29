@@ -87,8 +87,7 @@ struct StatusBarView: View {
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
                     if let dropHint = archiveState.dropHint {
-                        // where a file dragged over the list goes, or why it can't (#251 G2)
-                        Text(verbatim: dropHint)
+                        Text(verbatim: text(for: dropHint))
                         Spacer()
                     } else if archiveState.isBusy {
                         // a save can't be stopped halfway (#251 G6)
@@ -139,5 +138,19 @@ struct StatusBarView: View {
         }
         .padding(.windowSafeHorizontal)
         .frame(height: 27)
+    }
+
+    /// Where a file dragged over the window goes, or why it can't (#251 G2).
+    private func text(for hint: ArchiveDropHint) -> String {
+        switch hint {
+        case .addInto(let names):
+            String(localized: .commonAddToNamed(names.isEmpty ? archiveState.name ?? "" : names.joined(separator: " › ")))
+        case .cantChange(let name):
+            String(localized: .archiveDropCantChange(name))
+        case .needsPassword(let name):
+            String(localized: .archiveDropNeedsPassword(name))
+        case .opening(let name):
+            String(localized: .archiveDropOpening(name))
+        }
     }
 }

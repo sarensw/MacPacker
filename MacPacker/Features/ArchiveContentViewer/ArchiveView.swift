@@ -39,10 +39,9 @@ struct ArchiveView: View {
 
     /// Why a file can't go in where the window is, for the status bar: the
     /// archive inside that can't be changed, named as the list names it.
-    private var cantAddHereHint: String {
+    private var cantAddHereHint: ArchiveDropHint {
         let shown = state.selectedItem ?? state.root
-        let name = shown.flatMap(state.archiveThatCantBeChanged(down:))?.name ?? state.name ?? ""
-        return String(localized: .archiveDropCantChange(name))
+        return .cantChange(shown.flatMap(state.archiveThatCantBeChanged(down:))?.name ?? state.name ?? "")
     }
 
     /// Dropping a non-archive doesn't open anything — it starts a new archive with
@@ -97,7 +96,7 @@ struct ArchiveView: View {
         .onReceive(state.$canBeEdited.filter { $0 }.first()) { _ in
             guard LaunchParameters.dropZone != nil else { return }
             fileDragOverWindow(.entered)
-            state.dropHint = String(localized: .commonAddToNamed(state.name ?? ""))
+            state.dropHint = .addInto([])
         }
         #endif
         .quickLookPreview($state.previewItemUrl)

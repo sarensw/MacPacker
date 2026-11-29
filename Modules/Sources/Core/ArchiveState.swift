@@ -29,6 +29,20 @@ public enum ArchiveSortOrder: String {
     case posixPermissions
 }
 
+/// What a file dragged over the archive window would do, for the status bar
+/// to say (#251 G2).
+public enum ArchiveDropHint: Equatable, Sendable {
+    /// It goes into this folder: its names from the top of the archive, none
+    /// for the top itself.
+    case addInto([String])
+    /// The archive named can't be changed, so nothing goes in.
+    case cantChange(String)
+    /// The archive named needs its password: a drop asks for it.
+    case needsPassword(String)
+    /// The archive named is being unpacked.
+    case opening(String)
+}
+
 /// Where a file dropped on the window outside its list's rows goes: on the
 /// header or on the scroller, which the list leaves to the window (#251 G2).
 public enum ArchiveDropZone: Equatable, Sendable {
@@ -150,9 +164,9 @@ public class ArchiveState: ObservableObject {
     /// window looks saved.
     @Published private(set) public var saveError: String? = nil
     @Published public var isReloadNeeded: Bool = false
-    /// What a file dragged over the list would do, for the status bar to say;
-    /// nil while none is (#251 G2). The window sets it, in its own words.
-    @Published public var dropHint: String?
+    /// What a file dragged over the window would do, for the status bar to
+    /// say; nil while none is (#251 G2).
+    @Published public var dropHint: ArchiveDropHint?
     /// How often a save has read the archive anew, every entry a new object:
     /// the list opens again the folders it had open (#251 G7).
     @Published public private(set) var rereadsAfterSave = 0

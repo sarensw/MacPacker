@@ -41,19 +41,6 @@ public struct ArchiveOutlineFeatures: OptionSet, Sendable {
     public static let preview: Self = []
 }
 
-/// What a file dragged over the list would do, for the window to say (#251 G2).
-public enum ArchiveDropHint: Equatable, Sendable {
-    /// It goes into this folder: its names from the top of the archive, none
-    /// for the top itself.
-    case addInto([String])
-    /// The archive named can't be changed, so nothing goes in.
-    case cantChange(String)
-    /// The archive named needs its password: a drop asks for it.
-    case needsPassword(String)
-    /// The archive named is being unpacked.
-    case opening(String)
-}
-
 /// A file dragged over the list: it came in, left, or the drag is over,
 /// dropped or not. The window shows its card that opens meanwhile.
 public enum ArchiveFileDrag: Sendable {
@@ -117,12 +104,9 @@ public final class ArchiveOutlineController: NSViewController {
     private var applyingSelection = false
     /// The folders open when a search began, to open again when it ends.
     private var openBeforeSearch: [ArchiveItem]?
-    /// Told what a file dragged over the list would do, nil once none is.
-    public var onDropHint: ((ArchiveDropHint?) -> Void)?
     /// Told when a file dragged over the list comes in, leaves, or the drag is
     /// over.
     public var onFileDrag: ((ArchiveFileDrag) -> Void)?
-    private var lastHint: ArchiveDropHint?
     /// Where the drop goes, as the last check of the drag found it.
     private var dropTargetItem: ArchiveItem?
 
@@ -605,10 +589,10 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
         return row.parent.flatMap { state.entries[$0] } ?? state.root
     }
 
+    /// What the status bar says the file would do.
     private func hint(_ hint: ArchiveDropHint?) {
-        guard hint != lastHint else { return }
-        lastHint = hint
-        onDropHint?(hint)
+        guard let state, state.dropHint != hint else { return }
+        state.dropHint = hint
     }
 
     private func canTakeDrop(_ row: ArchiveItem) -> Bool {

@@ -671,28 +671,28 @@ extension AllCoreTests {
             defer { try? FileManager.default.removeItem(at: dir) }
             let state = try await openArchive(in: dir)
             let list = makeList(.window, .tree, for: state)
-            var hints: [ArchiveDropHint?] = []
-            list.onDropHint = { hints.append($0) }
             let docs = try #require(state.childItems?.first { $0.name == "docs" })
             list.outlineView.expandItem(docs)
             let sub = try #require(state.displayedChildren(of: docs).first { $0.name == "sub" })
             let a = try #require(state.displayedChildren(of: docs).first { $0.name == "a.txt" })
 
             let (_, onFolder) = try drag("onFolder.txt", in: dir)
+            hover(list, onFolder, over: sub)
+            #expect(state.dropHint == .addInto(["docs", "sub"]), "the status bar did not say where")
             #expect(drop(list, onFolder, on: sub))
-            #expect(hints.contains(.addInto(["docs", "sub"])), "the status bar did not say where: \(hints)")
             let (_, onFile) = try drag("onFile.txt", in: dir)
             #expect(drop(list, onFile, on: a))
             let (_, beside) = try drag("beside.txt", in: dir)
+            hover(list, beside, over: nil)
+            #expect(state.dropHint == .addInto([]))
             #expect(drop(list, beside, on: nil))
-            #expect(hints.contains(.addInto([])))
 
             #expect(try await eventually {
                 state.displayedChildren(of: sub).contains { $0.name == "onFolder.txt" } &&
                 state.displayedChildren(of: docs).contains { $0.name == "onFile.txt" } &&
                 (state.childItems ?? []).contains { $0.name == "beside.txt" }
             }, "dropped elsewhere: \(state.entries.values.map(\.name).sorted())")
-            #expect(hints.last == .some(nil), "the status bar still names a target")
+            #expect(state.dropHint == nil, "the status bar still names a target")
         }
 
         /// #251 G2, G5. A rar inside the zip can't take a file: its row fades
@@ -706,15 +706,13 @@ extension AllCoreTests {
             state.open(url: outer)
             try await state.openTask?.value
             let list = makeList(.window, .tree, for: state)
-            var hints: [ArchiveDropHint?] = []
-            list.onDropHint = { hints.append($0) }
             let rar = try #require(state.childItems?.first { $0.name == "inner.rar" })
             let readme = try #require(state.childItems?.first { $0.name == "readme.txt" })
             let (_, file) = try drag("dropped.txt", in: dir)
             #expect(try !isFaded(list, rar), "faded with no drag under way")
 
             #expect(hover(list, file, over: rar) == [])
-            #expect(hints.last == .some(.cantChange("inner.rar")))
+            #expect(state.dropHint == .cantChange("inner.rar"))
             #expect(try isFaded(list, rar))
             #expect(try !isFaded(list, readme))
             #expect(!list.outlineView(list.outlineView, shouldExpandItem: rar), "a drag opens an archive nothing goes into")
@@ -772,8 +770,6 @@ extension AllCoreTests {
             let answers = Answers(["password"])
             state.passwordProvider = { _ in await answers.next() }
             let list = makeList(.window, .tree, for: state)
-            var hints: [ArchiveDropHint?] = []
-            list.onDropHint = { hints.append($0) }
 
             try await state.openInPlace(item: locked, askingForPassword: false)
 
@@ -783,7 +779,7 @@ extension AllCoreTests {
             #expect(state.error == nil, "an alert for the password a drag could not ask for")
             let (_, file) = try drag("dropped.txt", in: dir)
             #expect(hover(list, file, over: locked) == .copy)
-            #expect(hints.last == .some(.needsPassword("7z_encrypted_header.7z")))
+            #expect(state.dropHint == .needsPassword("7z_encrypted_header.7z"))
             #expect(!list.outlineView(list.outlineView, shouldExpandItem: locked), "a drag opens it again")
         }
 
@@ -1028,8 +1024,6 @@ extension AllCoreTests {
             defer { try? FileManager.default.removeItem(at: dir) }
             let state = try await openArchive(in: dir)
             let list = makeList(.window, .table, for: state)
-            var hints: [ArchiveDropHint?] = []
-            list.onDropHint = { hints.append($0) }
             let docs = try #require(state.childItems?.first { $0.name == "docs" })
             let (_, file) = try drag("dropped.txt", in: dir)
 
@@ -1042,7 +1036,7 @@ extension AllCoreTests {
             for _ in 0..<20 { await Task.yield() }
 
             #expect(state.selectedItem === state.root, "the window stayed where the drag had sprung it")
-            #expect(hints.last == .some(nil), "a hint after the drag: \(hints)")
+            #expect(state.dropHint == nil, "a hint after the drag: \(String(describing: state.dropHint))")
             #expect(!list.dropsInShownFolder)
         }
 
