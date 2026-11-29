@@ -1062,11 +1062,11 @@ extension AllCoreTests {
             #expect(late, "didn't spring after the delay")
         }
 
-        /// #251 G2. A drag that rested on Back went up. Ended without a drop,
-        /// the window goes back to the folder it showed, though the drag never
-        /// crossed the list, which alone took it back. Dropped into the
-        /// archive, it stays where the file went.
-        @Test func aDragThatWentUpByBackGoesBackWithoutADrop() async throws {
+        /// #251 G2. A drag that rested on the `..` row went up. Ended without
+        /// a drop, also over the card above the list, the window goes back to
+        /// the folder it showed. Dropped into the archive, it stays where the
+        /// file went.
+        @Test func aDragThatWentUpGoesBackWithoutADrop() async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let state = try await openArchive(in: dir)
@@ -1075,7 +1075,7 @@ extension AllCoreTests {
 
             // over the card above the list, cancelled there
             state.spring(into: nil)
-            #expect(state.selectedItem === state.root, "Back didn't go up")
+            #expect(state.selectedItem === state.root, "the spring didn't go up")
             state.endDrag(dropped: false)
             #expect(state.selectedItem === docs, "the window stayed above the folder")
 

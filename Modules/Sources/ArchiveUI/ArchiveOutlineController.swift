@@ -736,8 +736,8 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
         springWait = SpringWait()
         dropsInShownFolder = false
         // Without a drop, the window goes back to the folder it showed when the
-        // drag came: the drag sprang it elsewhere, by a row or by Back. A drop
-        // stays where the file went.
+        // drag came: the drag sprang it elsewhere. A drop stays where the file
+        // went.
         state?.endDrag(dropped: target != nil)
     }
 
@@ -1171,13 +1171,11 @@ final class DetailCellView: NSTableCellView {
 /// A drag resting on one target for the system's spring-loading delay
 /// (Accessibility ▸ Pointer Control ▸ Spring-loading), as Finder's folders
 /// spring open. Fed every drag update, it says when to spring.
-public struct SpringWait {
+struct SpringWait {
     private var target: ObjectIdentifier?
     private var since: TimeInterval = 0
     private var location: NSPoint?
     private var armed = true
-
-    public init() {}
 
     /// True once the drag has rested on `target` for the delay. Then nothing
     /// springs until the pointer moves: what comes under a resting pointer,
@@ -1185,7 +1183,7 @@ public struct SpringWait {
     ///
     /// - Parameter settings: where the system's spring-loading settings are
     ///   read; tests pass their own
-    public mutating func update(on target: AnyObject?, at location: NSPoint,
+    mutating func update(on target: AnyObject?, at location: NSPoint,
                                 now: TimeInterval = ProcessInfo.processInfo.systemUptime,
                                 settings: UserDefaults = .standard) -> Bool {
         if location != self.location {

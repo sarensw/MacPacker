@@ -1687,9 +1687,9 @@ extension ArchiveState {
     }
     
     /// A file dragged over the window rests on a folder, or on an archive
-    /// inside that is open already: the window goes into it. Nil for Back
-    /// or the `..` row: it goes up (#251 G2). At once, while the drag is
-    /// still there: a step left for later could come after its end.
+    /// inside that is open already: the window goes into it. Nil for the
+    /// `..` row: it goes up (#251 G2). At once, while the drag is still
+    /// there: a step left for later could come after its end.
     public func spring(into folder: ArchiveItem?) {
         let shown = selectedItem ?? root
         if let folder {

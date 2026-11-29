@@ -38,12 +38,11 @@ class ArchiveWindowController: NSWindowController, NSWindowDelegate {
         }
         card.onLeave = { [weak self] phase in
             // No drop into this archive: the window goes back where the drag
-            // found it, from where Back took it, whether the drag crossed the
-            // list or not. One dropped into the list stays (#251 G2).
+            // found it, from where the table sprang it. One dropped into the
+            // list stays (#251 G2).
             if phase == .ended { self?.archiveState.endDrag(dropped: false) }
             self?.fileDrag(phase)
         }
-        card.goUp = { [weak self] in self?.archiveState.spring(into: nil) }
         return card
     }()
     
@@ -125,10 +124,7 @@ class ArchiveWindowController: NSWindowController, NSWindowDelegate {
             let first = (NSPasteboard(name: .drag).readObjects(
                 forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]
             ) as? [URL])?.first
-            // Back stays in sight: a drag resting on it goes up (#251 G2)
-            let back = window.toolbar?.items.first { $0.label == String(localized: .commonBack) }?.view
-            dropCard.show(over: window, back: back.map { $0.convert($0.bounds, to: nil) },
-                          createsArchive: first.map { !archiveState.looksLikeArchive(url: $0) } ?? false)
+            dropCard.show(over: window, createsArchive: first.map { !archiveState.looksLikeArchive(url: $0) } ?? false)
         case .exited:
             // still over the window: into another part of it, the card's included
             if !window.frame.contains(NSEvent.mouseLocation) { dropCard.hide() }
