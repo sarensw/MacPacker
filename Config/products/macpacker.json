@@ -42,6 +42,71 @@
     },
     "versions": [
       {
+        "version": "1.3.1",
+        "items": [
+          {
+            "type": "fix",
+            "highlight": true,
+            "title": {
+                "en": "⌘↑ leaves nothing selected",
+                "zh-Hans": "⌘↑ 后未选中任何项目",
+                "fr": "Rien n’est sélectionné après ⌘↑",
+                "de": "Nach ⌘↑ ist nichts ausgewählt",
+                "it": "Dopo ⌘↑ non è selezionato nulla",
+                "ja": "⌘↑ のあと何も選択されない",
+                "fa": "پس از ⌘↑ چیزی انتخاب نمی‌شود",
+                "pl": "Po ⌘↑ nic nie jest zaznaczone",
+                "pt-BR": "⌘↑ não deixa nada selecionado",
+                "ru": "После ⌘↑ ничего не выбрано",
+                "uk": "Після ⌘↑ нічого не вибрано",
+                "es-MX": "⌘↑ no deja nada seleccionado",
+                "ko": "⌘↑ 후 아무것도 선택되지 않음",
+                "nl": "Na ⌘↑ is niets geselecteerd",
+                "tr": "⌘↑ sonrası hiçbir şey seçili değil",
+                "vi": "Sau ⌘↑ không có mục nào được chọn",
+                "ar": "لا شيء محدد بعد ⌘↑",
+                "ca": "⌘↑ no deixa res seleccionat",
+                "el": "Μετά το ⌘↑ δεν είναι τίποτα επιλεγμένο",
+                "nb": "Ingenting er markert etter ⌘↑",
+                "zh-TW": "⌘↑ 後未選取任何項目",
+                "hi": "⌘↑ के बाद कुछ भी चुना नहीं रहता",
+                "cs": "Po ⌘↑ není nic vybráno"
+            },
+            "issues": ["426"]
+          },
+          {
+            "type": "fix",
+            "highlight": true,
+            "title": {
+                "en": "Typing a search might crash the app on macOS 15",
+                "zh-Hans": "在 macOS 15 上输入搜索内容时应用程序可能崩溃",
+                "fr": "Saisir une recherche peut faire planter l’application sous macOS 15",
+                "de": "Tippen in der Suche kann die App unter macOS 15 abstürzen lassen",
+                "it": "Digitare una ricerca può mandare in crash l’applicazione su macOS 15",
+                "ja": "macOS 15 で検索語を入力するとアプリがクラッシュすることがある",
+                "fa": "تایپ در جستجو ممکن است در macOS 15 باعث از کار افتادن برنامه شود",
+                "pl": "Wpisywanie wyszukiwania może spowodować awarię aplikacji w macOS 15",
+                "pt-BR": "Digitar uma busca pode fazer o aplicativo falhar no macOS 15",
+                "ru": "Ввод поискового запроса может вызвать сбой приложения в macOS 15",
+                "uk": "Введення пошукового запиту може спричинити збій застосунку в macOS 15",
+                "es-MX": "Escribir una búsqueda puede hacer que la aplicación falle en macOS 15",
+                "ko": "macOS 15에서 검색어를 입력하면 앱이 충돌할 수 있음",
+                "nl": "Een zoekopdracht typen kan de app op macOS 15 laten crashen",
+                "tr": "macOS 15’te arama yazmak uygulamayı çökertebilir",
+                "vi": "Nhập từ khóa tìm kiếm có thể làm ứng dụng gặp sự cố trên macOS 15",
+                "ar": "كتابة نص البحث قد تؤدي إلى تعطّل التطبيق على macOS 15",
+                "ca": "Escriure una cerca pot fer fallar l’app al macOS 15",
+                "el": "Η πληκτρολόγηση αναζήτησης μπορεί να ρίξει την εφαρμογή στο macOS 15",
+                "nb": "Skriving i søket kan krasje appen på macOS 15",
+                "zh-TW": "在 macOS 15 上輸入搜尋內容時 App 可能當機",
+                "hi": "macOS 15 पर खोज टाइप करते समय ऐप क्रैश हो सकता है",
+                "cs": "Při psaní hledaného výrazu může aplikace na macOS 15 spadnout"
+            },
+            "issues": ["427"]
+          }
+        ]
+      },
+      {
         "version": "1.3.0",
         "items": [
           {
