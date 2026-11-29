@@ -15,8 +15,8 @@
 		25404BB52ECB50D5004A4380 /* tb in Frameworks */ = {isa = PBXBuildFile; productRef = 25404BB22ECB50D5004A4380 /* tb */; };
 		25404BB62ECB5DEB004A4380 /* tb in Frameworks */ = {isa = PBXBuildFile; productRef = 25404BB32ECB5DEB004A4380 /* tb */; };
 		25404BB82ED71F86004A4380 /* tb in Frameworks */ = {isa = PBXBuildFile; productRef = 25404BB72ED71F86004A4380 /* tb */; };
-		2540AB010000000000000002 /* ArchivePreviewUI in Frameworks */ = {isa = PBXBuildFile; productRef = 2540AB010000000000000001 /* ArchivePreviewUI */; };
-		2540AB010000000000000004 /* ArchivePreviewUI in Frameworks */ = {isa = PBXBuildFile; productRef = 2540AB010000000000000003 /* ArchivePreviewUI */; };
+		2540AB010000000000000002 /* ArchiveUI in Frameworks */ = {isa = PBXBuildFile; productRef = 2540AB010000000000000001 /* ArchiveUI */; };
+		2540AB010000000000000004 /* ArchiveUI in Frameworks */ = {isa = PBXBuildFile; productRef = 2540AB010000000000000003 /* ArchiveUI */; };
 		2540FE020000000000000001 /* FinderMenu in Frameworks */ = {isa = PBXBuildFile; productRef = 2540FE010000000000000001 /* FinderMenu */; };
 		2540FE020000000000000002 /* FinderMenu in Frameworks */ = {isa = PBXBuildFile; productRef = 2540FE010000000000000002 /* FinderMenu */; };
 		2540FE020000000000000003 /* FinderMenu in Frameworks */ = {isa = PBXBuildFile; productRef = 2540FE010000000000000003 /* FinderMenu */; };
@@ -32,7 +32,7 @@
 		25D7B4F22FBFB84B00021B10 /* products/macpacker.json in Resources */ = {isa = PBXBuildFile; fileRef = 25D7B4F02FBFB82E00021B10 /* products/macpacker.json */; };
 		25D80C9E2E80204A00A55040 /* FinderExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 252F12022E7ABDD9004CCEBE /* FinderExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		25E426CA2E6BEB3800F10BE5 /* XADMasterSwift in Frameworks */ = {isa = PBXBuildFile; productRef = 25E426C92E6BEB3800F10BE5 /* XADMasterSwift */; };
-		25E6DA782FE5A6FC00AD47BB /* ArchivePreviewUI in Frameworks */ = {isa = PBXBuildFile; productRef = 25E6DA772FE5A6FC00AD47BB /* ArchivePreviewUI */; };
+		25E6DA782FE5A6FC00AD47BB /* ArchiveUI in Frameworks */ = {isa = PBXBuildFile; productRef = 25E6DA772FE5A6FC00AD47BB /* ArchiveUI */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -179,7 +179,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				25E6DA782FE5A6FC00AD47BB /* ArchivePreviewUI in Frameworks */,
+				25E6DA782FE5A6FC00AD47BB /* ArchiveUI in Frameworks */,
 				25C764272E6C6D6200464CF5 /* XADMasterSwift in Frameworks */,
 				2540451B2ECB50D5004A4380 /* Core in Frameworks */,
 				2540FE020000000000000002 /* FinderMenu in Frameworks */,
@@ -195,7 +195,7 @@
 				2567C8312E8FB75F008E1BD8 /* Quartz.framework in Frameworks */,
 				2540451D2ECB5DEB004A4380 /* Core in Frameworks */,
 				25404BB62ECB5DEB004A4380 /* tb in Frameworks */,
-				2540AB010000000000000002 /* ArchivePreviewUI in Frameworks */,
+				2540AB010000000000000002 /* ArchiveUI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -217,7 +217,7 @@
 				25404BB42ECB50CD004A4380 /* tb in Frameworks */,
 				25C69EAC2FE49643002287A0 /* SandboxPilotKit in Frameworks */,
 				254BB55D2ABBE8F50059A1D5 /* Sparkle in Frameworks */,
-				2540AB010000000000000004 /* ArchivePreviewUI in Frameworks */,
+				2540AB010000000000000004 /* ArchiveUI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -324,7 +324,7 @@
 				2540FE010000000000000002 /* FinderMenu */,
 				25404BB22ECB50D5004A4380 /* tb */,
 				25C69EAD2FE4969F002287A0 /* SandboxPilotKit */,
-				25E6DA772FE5A6FC00AD47BB /* ArchivePreviewUI */,
+				25E6DA772FE5A6FC00AD47BB /* ArchiveUI */,
 			);
 			productName = MacPacker;
 			productReference = 254BB5592ABBE8430059A1D5 /* MacPackerStore.app */;
@@ -349,7 +349,7 @@
 			packageProductDependencies = (
 				2540451C2ECB5DEB004A4380 /* Core */,
 				25404BB32ECB5DEB004A4380 /* tb */,
-				2540AB010000000000000001 /* ArchivePreviewUI */,
+				2540AB010000000000000001 /* ArchiveUI */,
 			);
 			productName = QuickLookExtension;
 			productReference = 2567C82F2E8FB75F008E1BD8 /* QuickLookExtension.appex */;
@@ -405,7 +405,7 @@
 				2540FE010000000000000003 /* FinderMenu */,
 				25404BB12ECB50CD004A4380 /* tb */,
 				25C69EAB2FE49643002287A0 /* SandboxPilotKit */,
-				2540AB010000000000000003 /* ArchivePreviewUI */,
+				2540AB010000000000000003 /* ArchiveUI */,
 			);
 			productName = MacPacker;
 			productReference = 25C0A8A42A78DE5F002C1C2A /* MacPacker.app */;
@@ -1440,13 +1440,13 @@
 			package = 25404E0A2ED71F86004A4380 /* XCRemoteSwiftPackageReference "tailbeatkit" */;
 			productName = tb;
 		};
-		2540AB010000000000000001 /* ArchivePreviewUI */ = {
+		2540AB010000000000000001 /* ArchiveUI */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = ArchivePreviewUI;
+			productName = ArchiveUI;
 		};
-		2540AB010000000000000003 /* ArchivePreviewUI */ = {
+		2540AB010000000000000003 /* ArchiveUI */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = ArchivePreviewUI;
+			productName = ArchiveUI;
 		};
 		2540FE010000000000000001 /* FinderMenu */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -1489,9 +1489,9 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = XADMasterSwift;
 		};
-		25E6DA772FE5A6FC00AD47BB /* ArchivePreviewUI */ = {
+		25E6DA772FE5A6FC00AD47BB /* ArchiveUI */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = ArchivePreviewUI;
+			productName = ArchiveUI;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

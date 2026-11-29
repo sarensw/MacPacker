@@ -9,7 +9,7 @@
 import AppKit
 import Foundation
 import Testing
-@testable import ArchivePreviewUI
+@testable import ArchiveUI
 @testable import Core
 
 extension AllCoreTests {

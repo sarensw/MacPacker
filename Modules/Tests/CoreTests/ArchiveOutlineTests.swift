@@ -11,7 +11,7 @@ import AppKit
 import Quartz
 import Testing
 import Foundation
-@testable import ArchivePreviewUI
+@testable import ArchiveUI
 @testable import Core
 
 extension AllCoreTests {

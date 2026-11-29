@@ -5,7 +5,7 @@
 //  Created by Stephan Arenswald on 31.08.23.
 //
 
-import ArchivePreviewUI
+import ArchiveUI
 import Foundation
 import QuickLook
 import Core

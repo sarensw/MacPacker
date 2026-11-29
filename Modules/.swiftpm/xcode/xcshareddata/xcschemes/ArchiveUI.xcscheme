@@ -15,8 +15,8 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "ArchivePreviewUI"
-               BuildableName = "ArchivePreviewUI"
+               BlueprintIdentifier = "ArchiveUI"
+               BuildableName = "ArchiveUI"
                ReferencedContainer = "container:">
             </BuildableReference>
          </BuildActionEntry>
@@ -50,8 +50,8 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "ArchivePreviewUI"
-            BuildableName = "ArchivePreviewUI"
+            BlueprintIdentifier = "ArchiveUI"
+            BuildableName = "ArchiveUI"
             ReferencedContainer = "container:">
          </BuildableReference>
       </MacroExpansion>

@@ -347,7 +347,7 @@ let package = Package(
     platforms: [ .macOS(.v14) ],
     products: [
         .library(name: "Core", targets: ["Core"]),
-        .library(name: "ArchivePreviewUI", targets: ["ArchivePreviewUI"]),
+        .library(name: "ArchiveUI", targets: ["ArchiveUI"]),
         .library(name: "FinderMenu", targets: ["FinderMenu"]),
         //.library(name: "SevenZipBridge", targets: ["SevenZipBridge"])
     ],
@@ -384,7 +384,7 @@ let package = Package(
             ]
         ),
         .target(
-            name: "ArchivePreviewUI",
+            name: "ArchiveUI",
             dependencies: [
                 "Core",
                 .product(name: "tb", package: "TailBeatKit")
@@ -452,7 +452,7 @@ let package = Package(
             name: "CoreTests",
             dependencies: [
                 "Core",
-                "ArchivePreviewUI",
+                "ArchiveUI",
                 "FinderMenu",
                 .product(name: "tb", package: "TailBeatKit")
             ],

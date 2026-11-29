@@ -1,6 +1,6 @@
 //
 //  ArchivePreviewLoader.swift
-//  ArchivePreviewUI
+//  ArchiveUI
 //
 
 import AppKit

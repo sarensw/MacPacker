@@ -47,7 +47,7 @@ until it has, those languages show the raw id, so the round trip comes before a
 release. `MacPacker/LeanBytes.xcstrings` is not in POEditor: fill every app
 language yourself.
 
-The package catalogs (`Modules/Sources/ArchivePreviewUI/`,
+The package catalogs (`Modules/Sources/ArchiveUI/`,
 `Modules/Sources/Core/`) are keyed by their English literals,
 `String(localized: "…", bundle: .module, comment: "…")`, each its own fallback.
 No app build writes them back: build the package target, then

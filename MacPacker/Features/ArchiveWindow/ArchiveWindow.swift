@@ -6,7 +6,7 @@
 //
 
 import AppKit
-import ArchivePreviewUI
+import ArchiveUI
 import Combine
 import Core
 import SwiftUI
