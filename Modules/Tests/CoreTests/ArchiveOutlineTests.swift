@@ -295,6 +295,26 @@ extension AllCoreTests {
             #expect((list.outlineView.item(atRow: row) as? ArchiveItem)?.name == "docs", "the row of the folder left is not selected")
         }
 
+        /// #426. At the top level there is nothing to go up to, but ⌘↑ ends a
+        /// search there all the same, and the list shows the top level again.
+        /// 1.3.0 emptied the search field and left the results in the list.
+        @Test func goingUpAtTheTopEndsASearch() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let state = try await openArchive(in: dir)
+            let list = makeList(.window, .tree, for: state)
+            let top = names(list)
+            state.search("top")
+            list.reload()
+            #expect(names(list) == ["top.txt"])
+
+            list.goUp()
+            list.reload()
+
+            #expect(state.searchText == "")
+            #expect(names(list) == top, "the list still shows the results of a search whose text is gone")
+        }
+
         /// #251 D2, D4, #427. The rows come from what the list showed at its
         /// last reload. A search narrows the state's list at once, the reload
         /// follows a moment later; a row AppKit asks for in between is still
