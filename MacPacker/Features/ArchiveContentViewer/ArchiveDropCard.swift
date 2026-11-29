@@ -32,6 +32,9 @@ final class ArchiveDropCard: NSWindow {
         backgroundColor = .clear
         hasShadow = false
         isReleasedWhenClosed = false
+        // Shown only while a file is dragged over the archive window: the
+        // window server frees the card's surface each time it is hidden.
+        isOneShot = true
         let dropView = DropView()
         dropView.card = self
         let host = NSHostingView(rootView: CardView(model: model))
