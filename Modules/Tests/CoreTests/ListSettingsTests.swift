@@ -100,6 +100,16 @@ extension AllCoreTests {
             #expect(EntryText.permissions(0o040755) == "drwxr-xr-x")
         }
 
+        /// Permissions read as `ls -l` writes them, the setuid, setgid and
+        /// sticky bits included: a setuid tool read `-rwxr-xr-x` like any other.
+        @Test func permissionsShowTheSetuidSetgidAndStickyBits() {
+            #expect(EntryText.permissions(0o104755) == "-rwsr-xr-x")
+            #expect(EntryText.permissions(0o104644) == "-rwSr--r--")
+            #expect(EntryText.permissions(0o102755) == "-rwxr-sr-x")
+            #expect(EntryText.permissions(0o041777) == "drwxrwxrwt")
+            #expect(EntryText.permissions(0o120777) == "lrwxrwxrwx")
+        }
+
         /// #251 B11. Today and yesterday by name, by the calendar day, as Finder
         /// writes them. An entry from earlier today read "3 hours ago", one from
         /// yesterday "1 day ago", and one from just before midnight "10 minutes

@@ -52,28 +52,12 @@ public enum EntryText {
         return formatter.string(from: date)
     }
 
-    /// As `ls -l` writes them: the kind of entry, then read, write and execute
-    /// for the owner, the group and everyone else, `-rw-r--r--`.
+    /// As `ls -l` writes them, `-rw-r--r--`, setuid, setgid and sticky bits
+    /// included: libc's `strmode`, which `ls` uses.
     public static func permissions(_ mode: Int) -> String {
-        let m = mode_t(mode)
-        var result = ""
-        switch m & S_IFMT {
-        case S_IFDIR: result.append("d")
-        case S_IFLNK: result.append("l")
-        case S_IFCHR: result.append("c")
-        case S_IFBLK: result.append("b")
-        case S_IFIFO: result.append("p")
-        case S_IFSOCK: result.append("s")
-        default: result.append("-")
-        }
-        let bits: [(mode_t, Character)] = [
-            (S_IRUSR, "r"), (S_IWUSR, "w"), (S_IXUSR, "x"),
-            (S_IRGRP, "r"), (S_IWGRP, "w"), (S_IXGRP, "x"),
-            (S_IROTH, "r"), (S_IWOTH, "w"), (S_IXOTH, "x"),
-        ]
-        for (bit, char) in bits {
-            result.append(m & bit != 0 ? char : "-")
-        }
-        return result
+        var text = [CChar](repeating: 0, count: 12)
+        strmode(Int32(truncatingIfNeeded: mode), &text)
+        // the eleventh character is the one `ls` puts its `@` or `+` in
+        return String(decoding: text.prefix(10).map(UInt8.init(bitPattern:)), as: UTF8.self)
     }
 }
