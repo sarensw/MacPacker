@@ -118,9 +118,11 @@ struct ArchiveView: View {
         // each was read, put into the archive and shown on its own: a thousand
         // files, a thousand times over.
         if zone == .add {
+            // where the drop landed, not where the window is once its files are read
+            let folder = state.selectedItem
             loadDroppedFileURLs(from: providers) { urls in
                 log.notice("Drop → add to current archive", context: ["files": "\(urls.count)"])
-                state.add(urls: urls)
+                if let folder { state.add(urls: urls, into: folder) } else { state.add(urls: urls) }
             }
             return
         }

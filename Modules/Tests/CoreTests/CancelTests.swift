@@ -11,6 +11,9 @@ import Foundation
 import Testing
 @testable import Core
 
+/// Where an archive inside was unpacked to, seen from its password prompt.
+private final class UnpackedCopy: @unchecked Sendable { var url: URL? }
+
 extension AllCoreTests {
 
     @MainActor struct CancelTests {
@@ -76,8 +79,13 @@ extension AllCoreTests {
             try await state.openTask?.value
             let inner = try #require(state.childItems?.first { $0.name == "7z_encrypted_header.7z" })
             // its listing asks for its password: Cancel is clicked meanwhile
+            let innerID = inner.id
+            let unpacked = UnpackedCopy()
             state.passwordProvider = { _ in
-                await MainActor.run { state.cancelCurrentOperation() }
+                await MainActor.run {
+                    unpacked.url = state.entries[innerID]?.url
+                    state.cancelCurrentOperation()
+                }
                 return "password"
             }
 
@@ -86,6 +94,9 @@ extension AllCoreTests {
             #expect(inner.children == nil, "opened though it was cancelled")
             #expect(state.error == nil, "an alert for a cancel")
             #expect(state.url == outer)
+            // a hover moving on cancels the same way, every time
+            let copy = try #require(unpacked.url)
+            #expect(!FileManager.default.fileExists(atPath: copy.path), "its unpacked copy stays until the window closes")
             state.passwordProvider = { _ in "password" }
             try await state.openInPlace(item: inner)
             #expect(inner.children != nil, "it doesn't open again")

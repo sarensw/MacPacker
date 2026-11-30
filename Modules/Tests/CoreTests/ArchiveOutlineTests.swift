@@ -82,9 +82,16 @@ extension AllCoreTests {
             #expect(makeList(.preview, for: state).outlineView.isItemExpanded(project), "not in Quick Look")
 
             window.outlineView.collapseItem(project)
-            try await addAndSave(state, in: dir)
-            #expect(try await eventually { window.outlineView.numberOfRows == 2 }, "rows: \(names(window))")
+            // inside it: still a single folder at the top, which would open by itself
+            let added = dir.appendingPathComponent("added.txt")
+            try Data("added".utf8).write(to: added)
+            #expect(await state.add(urls: [added], into: project).value)
+            let save = try #require(state.save())
+            await save.value
+            #expect(state.error == nil)
             let reread = try #require(state.childItems?.first { $0.name == "project" })
+            #expect(state.childItems?.count == 1)
+            #expect(try await eventually { window.outlineView.row(forItem: reread) >= 0 }, "rows: \(names(window))")
             #expect(!window.outlineView.isItemExpanded(reread), "a save opened what was left shut")
         }
 
@@ -105,9 +112,9 @@ extension AllCoreTests {
             state.open(url: url)
             try await state.openTask?.value
 
-            #expect(try await eventually { (state.childItems ?? []).contains { $0.name == "docs" } && list.outlineView.numberOfRows > 0 })
             let docsAgain = try #require(state.childItems?.first { $0.name == "docs" })
             #expect(docsAgain !== docs)
+            #expect(try await eventually { list.outlineView.row(forItem: docsAgain) >= 0 }, "the second archive's rows aren't shown")
             #expect(!list.outlineView.isItemExpanded(docsAgain), "a folder of the first archive opened in the second")
         }
 
@@ -379,6 +386,52 @@ extension AllCoreTests {
             #expect(try String(contentsOf: shown, encoding: .utf8) == "p1")
         }
 
+        /// outer.zip with inner.zip (inside.txt), its entries encrypted with
+        /// `password` when one is given.
+        private func openZipWithAZipInside(in dir: URL, password: String? = nil) async throws -> (ArchiveState, ArchiveItem) {
+            let source = dir.appendingPathComponent("source")
+            try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+            try Data("inside".utf8).write(to: source.appendingPathComponent("inside.txt"))
+            try Data("top".utf8).write(to: source.appendingPathComponent("top.txt"))
+            try run("/usr/bin/zip", ["inner.zip", "inside.txt"], cwd: source)
+            let outer = dir.appendingPathComponent("outer.zip")
+            try run("/usr/bin/zip", (password.map { ["-P", $0] } ?? []) + [outer.path, "inner.zip", "top.txt"], cwd: source)
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            state.open(url: outer)
+            try await state.openTask?.value
+            return (state, try #require(state.childItems?.first { $0.name == "inner.zip" }))
+        }
+
+        /// #251 G2. A drag resting on an archive inside an encrypted archive
+        /// marks it locked, as one encrypted itself: the archive around it
+        /// wanted the password no hover asks for. Its row didn't say so, and
+        /// every hover unpacked it again.
+        @Test func aHoverOnAnArchiveInsideAnEncryptedOneMarksItLocked() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let (state, inner) = try await openZipWithAZipInside(in: dir, password: "secret")
+
+            _ = try? await state.openInPlace(item: inner, askingForPassword: false)
+
+            #expect(inner.children == nil)
+            #expect(state.lockedNested.contains(inner.id), "not marked locked")
+        }
+
+        /// An archive inside removed while it is listed stays out: what the
+        /// listing found came in all the same, and a search found rows of an
+        /// archive no longer there.
+        @Test func anArchiveInsideRemovedWhileListedLeavesNothingBehind() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let (state, inner) = try await openZipWithAZipInside(in: dir)
+
+            let opening = Task { try await state.openInPlace(item: inner) }
+            state.remove(items: [inner])
+            _ = try? await opening.value
+
+            #expect(!state.entries.values.contains { $0.name == "inside.txt" }, "the listing of a removed archive came in")
+        }
+
         /// #251 D2. A search lists flat results; cleared, the tree is back with
         /// the folders that were open.
         @Test func clearingASearchOpensTheFoldersAgain() async throws {
@@ -535,6 +588,29 @@ extension AllCoreTests {
             #expect(state.selectedItem?.name == "docs", "the window went back to the top level")
             #expect(state.selectedItems.map(\.name) == ["a.txt"])
             #expect(state.selectedItems.first !== a, "the entry was not read anew")
+        }
+
+        /// #251 G7. A new archive's first save keeps them too. Its top was not
+        /// among its entries, so the way up from a row stopped short of it,
+        /// and the window went back to the top with nothing selected.
+        @Test func aNewArchiveKeepsTheFolderShownAndTheSelectionOnItsFirstSave() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let docs = dir.appendingPathComponent("docs")
+            try FileManager.default.createDirectory(at: docs, withIntermediateDirectories: true)
+            try Data("a".utf8).write(to: docs.appendingPathComponent("a.txt"))
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            state.create()
+            #expect(await state.add(url: docs).value)
+            try await enter("docs", in: state)
+            state.select([try #require(state.childItems?.first { $0.name == "a.txt" })])
+
+            let save = try #require(state.save(to: dir.appendingPathComponent("new.zip")))
+            await save.value
+
+            #expect(state.error == nil)
+            #expect(state.selectedItem?.name == "docs", "the window went back to the top level")
+            #expect(state.selectedItems.map(\.name) == ["a.txt"])
         }
 
         /// #251 G7. The folders open in the tree when a save began are open

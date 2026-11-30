@@ -282,7 +282,7 @@ public final class ArchiveOutlineController: NSViewController {
         // not on a save's rereading, which keeps what was left open or shut.
         if let state, let root = state.root, !topRows.isEmpty, openedSingleFolderOf != ObjectIdentifier(root) {
             openedSingleFolderOf = ObjectIdentifier(root)
-            if !reread, !searching, state.selectedItem == nil || state.selectedItem === root,
+            if !reread, !state.isSaving, !searching, state.selectedItem == nil || state.selectedItem === root,
                topRows.count == 1, let only = topRows.first, only.isFolder {
                 outlineView.expandItem(only)
             }

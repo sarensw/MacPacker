@@ -708,7 +708,11 @@ extension ArchiveState {
         
         // Named like the archive, not "<root>": the breadcrumb shows this item,
         // and a placeholder there is the first thing a new archive shows.
-        self.root = ArchiveItem(name: self.name ?? "", virtualPath: "/", type: .root)
+        let root = ArchiveItem(name: self.name ?? "", virtualPath: "/", type: .root)
+        self.root = root
+        // among the entries, as an opened archive's top: the way up from a
+        // row ends there, and a save finds the folder shown and the selection
+        self.entries[root.id] = root
 
         self.isReloadNeeded = true
         
@@ -1733,7 +1737,14 @@ extension ArchiveState {
             updateStatusText(nil)
             updateStatus(.done)
         }
-        try await openFile(item, navigating: false, asking: askingForPassword, cancel: stop, password: password)
+        do {
+            try await openFile(item, navigating: false, asking: askingForPassword, cancel: stop, password: password)
+        } catch {
+            // unpacking it wanted the password of the archive around it, which
+            // a hover doesn't ask for: locked all the same
+            if passwordWasWanted { lockedNested.insert(item.id) }
+            throw error
+        }
         if item.children == nil, passwordWasWanted {
             lockedNested.insert(item.id)
         } else {
@@ -1741,6 +1752,13 @@ extension ArchiveState {
         }
     }
 
+
+    /// A temporary folder no longer needed, deleted now rather than when the
+    /// window closes.
+    private func forget(_ directory: URL) async {
+        tempDirectories.removeAll { $0 == directory }
+        await CacheCleaner().remove([directory])
+    }
 
     /// - Parameters:
     ///   - navigating: whether the window goes into an archive it finds, or
@@ -1778,7 +1796,10 @@ extension ArchiveState {
         let tempUrl = archiveExtractionResult.url
             
         tempDirectories.append(tempDir)
-        if cancel?.isCancelled == true { throw CancellationError() }
+        if cancel?.isCancelled == true {
+            await forget(tempDir)
+            throw CancellationError()
+        }
         if let password { passwords[tempUrl] = password }
         // We check by extension here because we don't want to end up
         // opening files like .xlsx as an archive. An Excel file (or any
@@ -1805,7 +1826,14 @@ extension ArchiveState {
             )
 
             // nested archive is extracted > time to parse its hierarchy
-            try await unfold(item, using: engine, navigating: navigating, asking: asking, cancel: cancel)
+            do {
+                try await unfold(item, using: engine, navigating: navigating, asking: asking, cancel: cancel)
+            } catch let stopped as CancellationError {
+                // cancelled while listed, or its row removed: its unpacked
+                // copy goes now, not when the window closes
+                await forget(tempDir)
+                throw stopped
+            }
 
             // set the nested archive as item
             if navigating {
@@ -1894,11 +1922,13 @@ extension ArchiveState {
                     self.error = builderResult.error ?? self.error
                     loadedEntries = builderResult.entries
                 }
-                // Cancelled while it was listed: it stays closed, as it was,
-                // and what the listing found stays out (#251 G6).
-                if cancel?.isCancelled == true {
+                // Cancelled while it was listed, or its row removed meanwhile:
+                // it stays closed, as it was, and what the listing found stays
+                // out, the tar a tar.gz unpacked to too (#251 G6).
+                if cancel?.isCancelled == true || entries[archiveItem.id] !== archiveItem {
                     archiveItem.close()
                     editableNested.remove(archiveItem.id)
+                    if let tempDirectory = loaderResult.tempDirectory { await forget(tempDirectory) }
                     throw CancellationError()
                 }
                 // A tar.gz lists the tar it unpacks to, and its entries come out
@@ -1915,7 +1945,7 @@ extension ArchiveState {
                 self.isBusy = false
                 self.isReloadNeeded = true
                 if navigating { self.selectedItems = [] }
-            } catch let stopped as CancellationError where cancel?.isCancelled == true {
+            } catch let stopped as CancellationError {
                 self.isBusy = false
                 throw stopped
             } catch {
