@@ -296,7 +296,8 @@ extension AllCoreTests {
             #expect(state.selectedItems.isEmpty, "a result the top level does not list is still selected")
         }
 
-        @Test func parentRowFollowsTheSetting() async throws {
+        /// Back and ⌘↑ go up from a folder, not from the top level.
+        @Test func onlyAFolderCanGoUp() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
             let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
@@ -304,23 +305,14 @@ extension AllCoreTests {
             state.open(url: url)
             try await state.openTask?.value
 
-            // At the root there is nothing above, whatever the setting says.
             #expect(state.canGoUp == false)
-            #expect(state.showsParentRow == false)
 
             let dirChild = state.root!.children!
                 .compactMap { state.entries[$0] }
                 .first(where: { $0.type == .directory })!
             try await state.openAsync(item: dirChild)
 
-            // Off by default: the toolbar button and ⌘↑ are the way up.
             #expect(state.canGoUp)
-            #expect(state.showsParentRow == false)
-
-            UserDefaults.standard.set(true, forKey: Keys.showParentRow)
-            defer { UserDefaults.standard.removeObject(forKey: Keys.showParentRow) }
-
-            #expect(state.showsParentRow)
         }
     }
 
@@ -530,120 +522,38 @@ extension AllCoreTests {
         }
     }
 
-    // MARK: - changeSelection(selection:)
+    // MARK: - select(_:)
 
-    @MainActor struct ArchiveStateChangeSelectionTests {
+    /// #251 C1. The selection is a set of entries, not of row numbers: the
+    /// `..` row and the rows a tree opens no longer shift what a number means.
+    /// Where the rows sit is the list's business (`ArchiveOutlineTests`).
+    @MainActor struct ArchiveStateSelectTests {
 
-        @Test func changeSelectionAtRoot() async throws {
+        @Test func selectingAnEntrySelectsIt() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
             let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
-            let url = folderURL.appendingPathComponent("defaultArchive.zip")
-
-            state.open(url: url)
+            state.open(url: folderURL.appendingPathComponent("defaultArchive.zip"))
             try await state.openTask?.value
-
-            UserDefaults.standard.set(ArchiveSortOrder.name.rawValue, forKey: Keys.defaultOrderColumn)
-            UserDefaults.standard.set(true, forKey: Keys.defaultOrderColumnAscending)
-
             state.loadChildren()
 
-            // At root, selectedItem.type == .root, so no offset shift
-            state.changeSelection(selection: IndexSet(integer: 0))
+            state.select([state.childItems![0]])
 
             #expect(state.selectedItems.count == 1)
             #expect(state.selectedItems[0] === state.childItems![0])
         }
 
-        @Test func changeSelectionWithParentRow() async throws {
+        @Test func selectingSeveralEntriesSelectsThemAll() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
             let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
-            let url = folderURL.appendingPathComponent("defaultArchive.zip")
-
-            state.open(url: url)
+            state.open(url: folderURL.appendingPathComponent("defaultArchive.zip"))
             try await state.openTask?.value
-
-            // Navigate into directory so selectedItem is not root
-            let dirChild = state.root!.children!
-                .compactMap { state.entries[$0] }
-                .first(where: { $0.type == .directory })!
-
-            try await state.openAsync(item: dirChild)
-
-            UserDefaults.standard.set(ArchiveSortOrder.name.rawValue, forKey: Keys.defaultOrderColumn)
-            UserDefaults.standard.set(true, forKey: Keys.defaultOrderColumnAscending)
-
             state.loadChildren()
 
-            // With parent row, index 0 is the parent; index 1 maps to childItems[0].
-            // The row is off by default, so this test asks for it. No await until
-            // it is cleared again — the flag is global, the main actor is not.
-            UserDefaults.standard.set(true, forKey: Keys.showParentRow)
-            state.changeSelection(selection: IndexSet(integer: 1))
-            UserDefaults.standard.removeObject(forKey: Keys.showParentRow)
-
-            #expect(state.selectedItems.count == 1)
-            #expect(state.selectedItems[0] === state.childItems![0])
-        }
-
-        @Test func changeSelectionMultipleItems() async throws {
-            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
-            let url = folderURL.appendingPathComponent("defaultArchive.zip")
-
-            state.open(url: url)
-            try await state.openTask?.value
-
-            UserDefaults.standard.set(ArchiveSortOrder.name.rawValue, forKey: Keys.defaultOrderColumn)
-            UserDefaults.standard.set(true, forKey: Keys.defaultOrderColumnAscending)
-
-            state.loadChildren()
-
-            // Select both items at root (no parent offset)
-            state.changeSelection(selection: IndexSet([0, 1]))
+            state.select(state.childItems!)
 
             #expect(state.selectedItems.count == 2)
-        }
-    }
-
-    // MARK: - selectionOffset(selection:)
-
-    @MainActor struct ArchiveStateSelectionOffsetTests {
-
-        @Test func selectionOffsetAtRoot() async throws {
-            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
-            let url = folderURL.appendingPathComponent("defaultArchive.zip")
-
-            state.open(url: url)
-            try await state.openTask?.value
-
-            // At root, no offset shift
-            let input = IndexSet([0, 1])
-            let result = state.selectionOffset(selection: input)
-            #expect(result == input)
-        }
-
-        @Test func selectionOffsetWithParent() async throws {
-            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
-            let url = folderURL.appendingPathComponent("defaultArchive.zip")
-
-            state.open(url: url)
-            try await state.openTask?.value
-
-            // Navigate into directory
-            let dirChild = state.root!.children!
-                .compactMap { state.entries[$0] }
-                .first(where: { $0.type == .directory })!
-
-            try await state.openAsync(item: dirChild)
-
-            // Non-root with the parent row switched on: indices shift by +1
-            let input = IndexSet([0, 1])
-            UserDefaults.standard.set(true, forKey: Keys.showParentRow)
-            let result = state.selectionOffset(selection: input)
-            UserDefaults.standard.removeObject(forKey: Keys.showParentRow)
-            #expect(result == IndexSet([1, 2]))
+            state.select([])
+            #expect(state.selectedItems.isEmpty)
         }
     }
 
@@ -1087,7 +997,7 @@ extension AllCoreTests {
             state.open(url: url)
             try await state.openTask?.value
 
-            // At minimum, "loading..." and "building tree..." should have been emitted
+            // At minimum, "Loading" should have been emitted
             let nonNilTexts = texts.compactMap { $0 }
             #expect(!nonNilTexts.isEmpty)
         }
@@ -1107,7 +1017,7 @@ extension AllCoreTests {
 
             // Verify that status text was set during loading
             let allTexts = texts.compactMap { $0 }
-            #expect(allTexts.contains(where: { $0.contains("loading") }))
+            #expect(allTexts.contains("Loading"))
         }
     }
 
@@ -1171,49 +1081,6 @@ extension AllCoreTests {
 
             state.search("dup.")
             #expect(state.childItems!.map { $0.virtualPath ?? $0.name } == paths)
-        }
-    }
-
-    // MARK: - Rows a table loaded (#427)
-
-    /// A table learns of a new list only at its reload after the change. Each
-    /// keystroke of a search changes the list at once, and a layout in between
-    /// still asks for every row the table had. In `defaultArchive.zip`, "e"
-    /// finds four entries and "hello" one.
-    @MainActor struct ArchiveStateLoadedRowsTests {
-
-        private func archiveSearchedForE() async throws -> ArchiveState {
-            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
-            state.open(url: folderURL.appendingPathComponent("defaultArchive.zip"))
-            try await state.openTask?.value
-            state.search("e")
-            #expect(state.childItems?.count == 4)
-            return state
-        }
-
-        /// The table can report a selection before that reload, on a row the
-        /// narrowed list no longer has: it selects nothing.
-        @Test func aSelectionPastTheEndOfANarrowedSearchSelectsNothing() async throws {
-            let state = try await archiveSearchedForE()
-            state.search("hello")
-
-            state.changeSelection(selection: IndexSet(integer: 3))
-
-            #expect(state.selectedItems.isEmpty)
-        }
-
-        /// The rows a table loaded still have an entry for each of their rows
-        /// once the search narrows; the state's own rows end where its list does.
-        @Test func loadedRowsOutlastANarrowedSearch() async throws {
-            let state = try await archiveSearchedForE()
-            let loaded = state.listRows
-            state.search("hello")
-
-            #expect(loaded.count == 4)
-            #expect((0..<loaded.count).allSatisfy { loaded.item(at: $0) != nil })
-            #expect(state.listRows.count == 1)
-            #expect(state.listRows.item(at: 3) == nil)
         }
     }
 }

@@ -1,6 +1,6 @@
 //
 //  PreviewButton.swift
-//  ArchivePreviewUI
+//  ArchiveUI
 //
 
 import AppKit

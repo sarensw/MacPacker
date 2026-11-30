@@ -36,7 +36,8 @@ version X". Naming a version in a changelog entry or commit message is fine.
 tracks upstream unmodified. Fix in the bridging layer or in MacPacker code.
 
 **New UI strings: an id with its English and a comment.**
-`MacPacker/Localizable.xcstrings`, which the Finder extension shares, is keyed by
+`MacPacker/Localizable.xcstrings`, which the Finder and Quick Look extensions
+share, is keyed by
 hand-named ids that the code reads through the symbols Xcode generates
 (`Text(.archiveSaveFormat)`, `String(localized: .commonCompressTo(name))`).
 Literal keys (`Text("…")`) don't belong in it. Add a new string as an entry with
@@ -47,11 +48,12 @@ until it has, those languages show the raw id, so the round trip comes before a
 release. `MacPacker/LeanBytes.xcstrings` is not in POEditor: fill every app
 language yourself.
 
-The package catalogs (`Modules/Sources/ArchivePreviewUI/`,
-`Modules/Sources/Core/`) are keyed by their English literals,
-`String(localized: "…", bundle: .module, comment: "…")`, each its own fallback.
-No app build writes them back: build the package target, then
-`xcrun xcstringstool sync` its `.stringsdata` into the catalog.
+The packages have no catalog of their own: they read the same one by id,
+`String(localized: "archiveStatusLoading", defaultValue: "Loading", bundle: .main)`,
+as Xcode generates no symbols for them. `Bundle.main` is the app or the
+extension running the code; `defaultValue` is the English where a language has
+no value yet, and in `swift test`. `StringCatalogTests` checks every id is in the
+catalog.
 
 **Bug fixes start with a failing test** in `Modules/Tests/CoreTests`.
 

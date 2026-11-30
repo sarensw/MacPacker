@@ -3,7 +3,7 @@
 //  MacPacker
 //
 //  Developer harness window that hosts the shared Quick Look preview UI
-//  (`ArchivePreviewUI.ArchivePreviewViewController`) in-process, so the exact
+//  (`ArchiveUI.ArchivePreviewViewController`) in-process, so the exact
 //  code that runs inside the QuickLook appex can be exercised with the debugger
 //  attached — no appex host, no `qlmanage`. Run MacPacker (⌘R) and open it from
 //  Settings ▸ Debug ▸ "Open Quick Look Harness…" (the Debug tab is DEBUG-only).
@@ -12,7 +12,7 @@
 //
 
 import AppKit
-import ArchivePreviewUI
+import ArchiveUI
 
 final class QuickLookHarnessWindowController: NSWindowController, NSToolbarDelegate, NSWindowDelegate {
     private let previewController = ArchivePreviewViewController()

@@ -29,6 +29,31 @@ public enum ArchiveSortOrder: String {
     case posixPermissions
 }
 
+/// What a file dragged over the archive window would do, for the status bar
+/// to say (#251 G2).
+public enum ArchiveDropHint: Equatable, Sendable {
+    /// It goes into this folder: its names from the top of the archive, none
+    /// for the top itself.
+    case addInto([String])
+    /// The archive named can't be changed, so nothing goes in.
+    case cantChange(String)
+    /// The archive named needs its password: a drop asks for it.
+    case needsPassword(String)
+    /// The archive named is being unpacked.
+    case opening(String)
+}
+
+/// Where a file dropped on the window outside its list's rows goes: on the
+/// header or on the scroller, which the list leaves to the window (#251 G2).
+public enum ArchiveDropZone: Equatable, Sendable {
+    /// Into the folder shown, as on the list's empty space.
+    case add
+    /// Nowhere: the folder shown can't change, and its rows refuse it too.
+    case refused
+    /// Opened: the window is empty, or its archive read-only.
+    case open
+}
+
 private extension ArchiveUpdateItem {
     /// Where an addition goes in the archive; `nil` for a removal or a move.
     var addedPath: String? {
@@ -65,6 +90,23 @@ public class ArchiveState: ObservableObject {
     // Full list of entries
     @Published private(set) public var entries: [UUID: ArchiveItem] = [:]
     @Published private(set) public var diff: [ArchiveUpdateItem] = []
+    /// The pending changes of each archive opened inside this one, by its entry:
+    /// a save writes them into that archive, which then takes the place of its
+    /// entry in the archive around it (#251 G5).
+    @Published private(set) public var nestedDiffs: [UUID: [ArchiveUpdateItem]] = [:]
+    /// The archives opened inside this one whose engine writes their format.
+    private var editableNested: Set<UUID> = []
+    /// Archives inside this one that need a password nobody gave yet: a drag
+    /// opening them on hover could not ask. Their row shows a lock, and a drop
+    /// on one asks after the drop (#251 G2).
+    @Published public private(set) var lockedNested: Set<UUID> = []
+    /// Set when a password was wanted while none could be asked for: by the
+    /// open on hover running, the only one that asks for none.
+    private var passwordWasWanted = false
+    /// The last open in place, which the next one waits for.
+    private var openingInPlace: Task<Void, Never>?
+    /// What stops the open in place under way, from the status bar's Cancel.
+    private var inPlaceCancel: ExtractionCancelFlag?
 
     /// Number of real items in the archive (files + directories across all
     /// levels), excluding the synthetic `<root>` node that `entries` also holds.
@@ -119,6 +161,12 @@ public class ArchiveState: ObservableObject {
     /// window looks saved.
     @Published private(set) public var saveError: String? = nil
     @Published public var isReloadNeeded: Bool = false
+    /// What a file dragged over the window would do, for the status bar to
+    /// say; nil while none is (#251 G2).
+    @Published public var dropHint: ArchiveDropHint?
+    /// How often a save has read the archive anew, every entry a new object:
+    /// the list opens again the folders it had open (#251 G7).
+    @Published public private(set) var rereadsAfterSave = 0
     /// What this archive's names are read in, where they could be in something
     /// else. `nil` when the archive says, or they are ASCII: nothing to choose.
     @Published private(set) public var nameEncoding: ArchiveNameEncoding? = nil
@@ -176,11 +224,17 @@ public class ArchiveState: ObservableObject {
     /// the app-wide center that feeds the extraction progress window;
     /// tests inject their own instance.
     public var progressCenter: ExtractionProgressCenter = .shared
-    /// Where this state reads its settings: the ".." row, the sort order, and
-    /// whether a save given no options leaves Mac-specific data out. Not the
-    /// hidden files: that setting lives in the app group the extensions share,
-    /// read through `Keys`. Tests inject their own.
+    /// Where this state reads its settings: whether a save given no options
+    /// leaves Mac-specific data out. Not the hidden files: that setting lives
+    /// in the app group the extensions share, read through `Keys`. Tests
+    /// inject their own.
     var defaults: UserDefaults = .standard
+    /// Where the sort order is read: the app group, so the window and Quick
+    /// Look list in the same order (#251 B9, H6). Tests inject their own.
+    public var listDefaults: UserDefaults = .macPackerShared
+    /// Where a save writes the archives inside, before they go into the
+    /// archive around them. Tests inject their own.
+    var scratchDirectory = FileManager.default.temporaryDirectory
     /// Passwords the user gave, by the file they were given for. One window can
     /// hold more than one archive: an archive inside the archive opens in the
     /// same tree, extracted to a temp file, and each can have its own password.
@@ -226,7 +280,11 @@ public class ArchiveState: ObservableObject {
 
 extension ArchiveState {
     
-    private func makePasswordResolver() -> ArchivePasswordResolver {
+    /// - Parameter asking: off for the open on hover, where a prompt would end
+    ///   the drag: a password given earlier in the window is used all the
+    ///   same. Its own, so that it asks for none in its place: a preview's
+    ///   extraction running at the same time still asks.
+    func makePasswordResolver(asking: Bool = true) -> ArchivePasswordResolver {
         return { @MainActor [weak self] request in
             guard let self else { return nil }
 
@@ -239,6 +297,12 @@ extension ArchiveState {
                 self.passwords.removeValue(forKey: request.url)
             } else if let password = passwords[request.url] {
                 return password
+            }
+
+            // a drag opening an archive inside on hover can't be asked
+            guard asking else {
+                self.passwordWasWanted = true
+                return nil
             }
 
             // if not cached, ask the user to provide the password
@@ -267,8 +331,10 @@ extension ArchiveState {
     /// extracted. That needs to be a failure with a message that says what to do.
     private func passwordCancelledOutcome() -> ExtractionJob.State {
         guard passwordProvider == nil else { return .cancelled }
-        let archiveName = name ?? String(localized: "The archive", bundle: .module, comment: "Fallback archive name in a password-required error")
-        return .failed(String(localized: "\(archiveName) is password protected. Open it in MacPacker to enter the password.", bundle: .module, comment: "Error shown when an encrypted archive cannot request a password"))
+        let openInApp = String(localized: "commonPasswordOpenInApp", defaultValue: "Open this archive in MacPacker to enter the password.", bundle: .main)
+        // an archive being extracted is open, and has its name; without one the second sentence says it
+        guard let name else { return .failed(openInApp) }
+        return .failed(String(localized: "commonPasswordProtectedMessage", defaultValue: "“\(name)” is password protected.", bundle: .main) + " " + openInApp)
     }
 
     private func makeFolderAccessResolver() -> ArchiveFolderAccessResolver {
@@ -302,6 +368,9 @@ extension ArchiveState {
 
         self.hasArchive = false
         self.canBeEdited = false
+        self.nestedDiffs = [:]
+        self.editableNested = []
+        self.lockedNested = []
         // A failed open sets its reason after this, so its alert still shows.
         self.openError = nil
         self.saveError = nil
@@ -383,6 +452,15 @@ extension ArchiveState {
             addCancel.cancel()
             return
         }
+        // An archive inside being unpacked in place: stop that, and nothing
+        // more. The reset below emptied the whole window (#251 G6).
+        if let inPlaceCancel {
+            inPlaceCancel.cancel()
+            return
+        }
+        // A save can't be stopped halfway, and the archive is open: the reset
+        // below emptied the window while the save went on (#251 G6).
+        if isSaving { return }
 
         openTask?.cancel()
 
@@ -417,20 +495,6 @@ extension ArchiveState {
         return selectedItem.type != .root
     }
 
-    /// Whether the table shows the ".." row at the top: off unless the user
-    /// switches it on, and never in search results (they come from all levels
-    /// at once, so there is no single parent to go up to). The toolbar's back
-    /// button and ⌘↑ go up either way.
-    public var showsParentRow: Bool {
-        guard !isSearching, canGoUp else { return false }
-        return defaults.bool(forKey: Keys.showParentRow)
-    }
-
-    /// The list's rows as they stand: what a table loads when it reloads.
-    public var listRows: ArchiveListRows {
-        ArchiveListRows(items: selectedItem == nil ? [] : childItems ?? [], hasParentRow: showsParentRow)
-    }
-
     /// Updates the live search. Every change re-filters the entries; clearing
     /// the text returns the table to the folder that was being browsed.
     public func search(_ text: String) {
@@ -449,20 +513,12 @@ extension ArchiveState {
     }
 
     /// All entries (any level) whose name contains the search text. Sorted
-    /// like the browse view; without a stored order, by name — dictionary
-    /// order would make the results jump around on every keystroke.
+    /// like the browse view — dictionary order would make the results jump
+    /// around on every keystroke.
     private func searchResults() -> [ArchiveItem] {
         let matches = entries.values.filter {
             $0.type != .root && $0.name.localizedCaseInsensitiveContains(searchText)
                 && (showsHiddenFiles || !isInHiddenPath($0))
-        }
-        guard defaults.string(forKey: Keys.defaultOrderColumn) != nil else {
-            return matches.sorted { a, b in
-                if a.isFolder != b.isFolder { return a.isFolder }
-                let cmp = a.name.localizedStandardCompare(b.name)
-                if cmp != .orderedSame { return cmp == .orderedAscending }
-                return isBeforeByPath(a, b)
-            }
         }
         return sortedForDisplay(matches)
     }
@@ -497,6 +553,13 @@ extension ArchiveState {
         return showsHiddenFiles ? children : children.filter { !$0.isHidden }
     }
 
+    /// `listedChildren(of:)` in the order the list shows them, at any level:
+    /// the folder the window shows, a folder opened below it, and every level
+    /// of the Quick Look preview.
+    public func displayedChildren(of node: ArchiveItem) -> [ArchiveItem] {
+        sortedForDisplay(listedChildren(of: node))
+    }
+
     public func loadChildren() {
         guard let selectedItem else { return }
 
@@ -505,18 +568,15 @@ extension ArchiveState {
             return
         }
 
-        let children = listedChildren(of: selectedItem)
-        guard defaults.string(forKey: Keys.defaultOrderColumn) != nil else {
-            childItems = children
-            return
-        }
-
-        childItems = sortedForDisplay(children)
+        childItems = displayedChildren(of: selectedItem)
     }
 
+    /// Sorted by the column the user chose last, in the window or in Quick
+    /// Look; until then by name, folders first (`Keys.sortOrder`).
     private func sortedForDisplay(_ items: [ArchiveItem]) -> [ArchiveItem] {
-        let defaultOrderColumn = defaults.string(forKey: Keys.defaultOrderColumn)
-        let defaultOrderColumnAscending = defaults.bool(forKey: Keys.defaultOrderColumnAscending)
+        let sortOrder = Keys.sortOrder(in: listDefaults)
+        let defaultOrderColumn = sortOrder.column.rawValue
+        let defaultOrderColumnAscending = sortOrder.ascending
 
         return items.sorted { a, b in
                 switch defaultOrderColumn {
@@ -587,7 +647,7 @@ extension ArchiveState {
                 case .processing(let progress, let activity):
                     switch activity {
                     case .buildingTree:
-                        updateStatusText(String(localized: "building tree...", bundle: .module, comment: "Archive operation status"))
+                        updateStatusText(String(localized: "archiveStatusLoading", defaultValue: "Loading", bundle: .main))
                     case .loadingEngine(_),
                          .engineLoaded(_, _),
                          .temporaryDirectoryCreated(_),
@@ -596,17 +656,17 @@ extension ArchiveState {
                          .splitFirstVolume(_),
                          .archiveURLLost(typeID: _),
                          .invalidArchiveType(typeID: _):
-                        updateStatusText(String(localized: "loading...", bundle: .module, comment: "Archive operation status"))
+                        updateStatusText(String(localized: "archiveStatusLoading", defaultValue: "Loading", bundle: .main))
                     }
                     if let progress {
                         self.progress = Int(progress)
                     }
                 case .done:
-                    updateStatusText(String(localized: "done", bundle: .module, comment: "Archive operation status"))
+                    updateStatusText(String(localized: "commonDone", defaultValue: "Done", bundle: .main))
                     self.progress = nil
                     log.debug("status: done")
                 case .error(let error):
-                    updateStatusText(String(localized: "error: \(error.localizedDescription)", bundle: .module, comment: "Archive operation status that includes an error description"))
+                    updateStatusText(error.localizedDescription)
                     self.progress = nil
                     log.error("engine status error", context: ["error": error.localizedDescription])
                 }
@@ -648,7 +708,11 @@ extension ArchiveState {
         
         // Named like the archive, not "<root>": the breadcrumb shows this item,
         // and a placeholder there is the first thing a new archive shows.
-        self.root = ArchiveItem(name: self.name ?? "", virtualPath: "/", type: .root)
+        let root = ArchiveItem(name: self.name ?? "", virtualPath: "/", type: .root)
+        self.root = root
+        // among the entries, as an opened archive's top: the way up from a
+        // row ends there, and a save finds the folder shown and the selection
+        self.entries[root.id] = root
 
         self.isReloadNeeded = true
         
@@ -676,10 +740,18 @@ extension ArchiveState {
         add(urls: [url])
     }
 
-    private func add(urls: [URL], cancel: ExtractionCancelFlag) -> Task<Bool, Never> {
+    /// Adds `urls` into `folder`, wherever the window is: a folder, or the
+    /// top of an archive opened within this one that is open already. A file
+    /// dropped on a row goes there (#251 G2).
+    @discardableResult
+    public func add(urls: [URL], into folder: ArchiveItem) -> Task<Bool, Never> {
+        add(urls: urls, into: folder, cancel: ExtractionCancelFlag())
+    }
+
+    private func add(urls: [URL], into folder: ArchiveItem? = nil, cancel: ExtractionCancelFlag) -> Task<Bool, Never> {
         // Where the window is now is where it goes, wherever the window is by
-        // the time it has been read.
-        let target = selectedItem
+        // the time it has been read; or the folder it was dropped on.
+        let target = folder ?? selectedItem
         let generation = contentGeneration
         let cancellations = addCancellations
         let previous = addTask
@@ -714,19 +786,22 @@ extension ArchiveState {
         // `create`, `open` or closing the window replaced the archive this was
         // for: whatever the window shows now is not where it goes.
         guard let target, generation == contentGeneration else { return false }
-        // A save writes only this archive. Added inside one opened within it,
-        // the file would land in this one, in a folder named like that archive.
-        guard !isWithinOpenedArchive(target) else {
-            log.notice("Ignoring add — inside an archive opened within this one", context: ["files": "\(urls.count)"])
+        // An add names no entry by number, so this archive takes one whichever
+        // engine read it: every save is 7-Zip's. One opened within it has to be
+        // written back, by an engine that writes its format.
+        guard archivesInsideCanBeWritten(down: target) else {
+            log.notice("Ignoring add — the archive inside here can't be written", context: ["files": "\(urls.count)"])
             return false
         }
-        let base = (target.virtualPath?.isEmpty == false && target.virtualPath != "/")
+        // Paths are the archive's own: at the top of an archive opened within
+        // this one, they start there, not at its name in the archive around it.
+        let base = (target.archiveTypeId == nil && target.virtualPath?.isEmpty == false && target.virtualPath != "/")
             ? target.virtualPath! + "/" : ""
 
         isBusy = true
         addCancel = cancel
         updateStatus(.processing)
-        updateStatusText(String(localized: "loading...", bundle: .module, comment: "Archive operation status"))
+        updateStatusText(String(localized: "archiveStatusLoading", defaultValue: "Loading", bundle: .main))
         var scan: FileScan?
         var failure: String?
         do {
@@ -821,11 +896,15 @@ extension ArchiveState {
             placed.append(item)
         }
 
-        var diff = self.diff
+        // into the archive the target lies in: this one, or one opened within it
+        let owner = archive(holding: target)
+        var diff = pendingChanges(of: owner)
         drop(replaced, from: &diff)
         diff.append(contentsOf: additions)
         self.entries = entries
-        self.diff = diff
+        setPendingChanges(diff, of: owner)
+        // an archive inside that was replaced takes its changes with it
+        forgetChangesOfArchivesGone()
         if !replaced.isEmpty {
             // a replaced item must not stay selected — it is gone from `entries`
             selectedItems = selectedItems.filter { entries[$0.id] != nil }
@@ -906,19 +985,27 @@ extension ArchiveState {
             return
         }
 
-        // One change to `entries` and one to `diff`, as for an add: see `put`.
+        // One change to `entries` and one to each archive's changes, as for an
+        // add: see `put`. Each removal goes to the archive the item lies in.
         var entries = self.entries
-        var removal = Removal()
+        var removals: [UUID?: (archive: ArchiveItem?, removal: Removal)] = [:]
         for item in items {
+            let owner = item.parent.flatMap { self.entries[$0] }.flatMap(archive(holding:))
+            var removal = removals[owner?.id]?.removal ?? Removal()
             take(item, outOf: &entries, into: &removal)
+            removals[owner?.id] = (owner, removal)
             if let parentId = item.parent {
                 entries[parentId]?.removeChild(item.id)
             }
         }
-        var diff = self.diff
-        drop(removal, from: &diff)
+        for (archive, removal) in removals.values {
+            var diff = pendingChanges(of: archive)
+            drop(removal, from: &diff)
+            setPendingChanges(diff, of: archive)
+        }
         self.entries = entries
-        self.diff = diff
+        forgetChangesOfArchivesGone()
+        let removal = removals.values.reduce(into: Removal()) { $0.formUnion($1.removal) }
 
         log.notice("Marked items for removal", context: [
             "items": "\(items.count)",
@@ -929,6 +1016,14 @@ extension ArchiveState {
         selectedItems = []
         isReloadNeeded = true
         loadChildren()
+    }
+
+    /// What was pending inside an archive that is gone, removed or replaced,
+    /// goes with it: a save would look for it in vain, and refuse.
+    private func forgetChangesOfArchivesGone() {
+        for id in nestedDiffs.keys where entries[id] == nil {
+            nestedDiffs[id] = nil
+        }
     }
 
     /// What taking items out of the tree comes to in the diff.
@@ -982,17 +1077,6 @@ extension ArchiveState {
         diff.append(contentsOf: removal.indices.sorted().map { .remove(sourceIndex: $0) })
     }
 
-    /// Whether `item` is an archive opened within this one, or inside one: what
-    /// such an archive holds is that archive's, and a save writes only this one.
-    private func isWithinOpenedArchive(_ item: ArchiveItem) -> Bool {
-        var current: ArchiveItem? = item
-        while let node = current, node.type != .root {
-            if node.archiveTypeId != nil { return true }
-            current = node.parent.flatMap { entries[$0] }
-        }
-        return false
-    }
-
     /// Opens a dropped file in this window: a supported archive is opened directly,
     /// unless another window has it open already — that one comes forward instead;
     /// anything else becomes the first entry of a new archive. `open`/`create` reset
@@ -1008,20 +1092,88 @@ extension ArchiveState {
     }
 
     /// Whether there are unsaved changes (pending additions/removals).
-    public var hasPendingChanges: Bool { !diff.isEmpty }
+    public var hasPendingChanges: Bool { !diff.isEmpty || nestedDiffs.values.contains { !$0.isEmpty } }
 
-    /// Whether `items` can be removed: none of them is inside an archive opened
-    /// within this one. The row of such an archive is this archive's own entry,
-    /// and can go.
-    public func canRemove(_ items: [ArchiveItem]) -> Bool {
-        canBeEdited && !isSaving && !items.isEmpty
-            && !items.contains { item in item.parent.flatMap { entries[$0] }.map(isWithinOpenedArchive) ?? false }
+    /// `hasPendingChanges` as it changes, from the values published: a
+    /// subscriber reading the property instead would see the one before.
+    public var pendingChangesPublisher: AnyPublisher<Bool, Never> {
+        $diff.combineLatest($nestedDiffs)
+            .map { diff, nested in !diff.isEmpty || nested.values.contains { !$0.isEmpty } }
+            .removeDuplicates()
+            .eraseToAnyPublisher()
     }
 
-    /// Whether files can be added where the window is: into this archive, not
-    /// into one opened within it.
+    /// Whether `items` can be removed: each from an archive that can be
+    /// written, inside archives that can all be written (#251 G5). The row of
+    /// an archive opened within this one is the entry of the archive around it.
+    public func canRemove(_ items: [ArchiveItem]) -> Bool {
+        // the top level is not always among the entries: a new archive keeps it apart
+        !items.isEmpty && items.allSatisfy { item in
+            (item.parent.flatMap { entries[$0] } ?? root).map(canChange) ?? false
+        }
+    }
+
+    /// Whether files can be added where the window is, also inside an archive
+    /// opened within this one (#251 G5).
     public var canAddHere: Bool {
-        canBeEdited && !isSaving && selectedItem.map { !isWithinOpenedArchive($0) } == true
+        selectedItem.map(canChange) ?? false
+    }
+
+    /// What a file dropped outside the list's rows does. Inside an archive
+    /// that can't be written it is refused, as the rows refuse it: added
+    /// there, it went nowhere without a word.
+    public var dropZoneOutsideTheRows: ArchiveDropZone {
+        guard hasArchive, canBeEdited else { return .open }
+        return canAddHere ? .add : .refused
+    }
+
+    /// Whether what `folder` holds can change: this archive can be written, no
+    /// save is under way, and so can every archive opened within it on the way
+    /// down to `folder`. A zip inside a rar can't: the rar can't take it back.
+    public func canChange(_ folder: ArchiveItem) -> Bool {
+        canBeEdited && !isSaving && archivesInsideCanBeWritten(down: folder)
+    }
+
+    /// Whether every archive within this one on the way down to `folder` can
+    /// be written.
+    private func archivesInsideCanBeWritten(down folder: ArchiveItem) -> Bool {
+        archiveThatCantBeChanged(down: folder) == nil
+    }
+
+    /// The outermost archive within this one, on the way down to `folder`, that
+    /// can't be written, so nothing below it changes: the one a hint names.
+    /// One opened is judged by the engine that read it; one not read yet (still
+    /// closed, or locked to a drag), by whether any engine writes its format.
+    public func archiveThatCantBeChanged(down folder: ArchiveItem) -> ArchiveItem? {
+        pathUp(from: folder).last { current in
+            if current.archiveTypeId != nil, current.children != nil {
+                return !editableNested.contains(current.id)
+            }
+            guard current.type == .file, current.children == nil,
+                  let detected = archiveTypeDetector.detectByExtension(for: URL(fileURLWithPath: current.name), considerComposition: true)
+            else { return false }
+            // a compound (tar.gz) is never written in place
+            return detected.composition != nil || !detected.type.engines.contains { $0.canEdit }
+        }
+    }
+
+    /// The archive opened within this one that `folder` lies in, or is: its
+    /// changes are written into it. Nil for this archive itself.
+    private func archive(holding folder: ArchiveItem) -> ArchiveItem? {
+        pathUp(from: folder).first { $0.archiveTypeId != nil }
+    }
+
+    /// The pending changes of `archive`, this one's for nil.
+    private func pendingChanges(of archive: ArchiveItem?) -> [ArchiveUpdateItem] {
+        archive.map { nestedDiffs[$0.id] ?? [] } ?? diff
+    }
+
+    private func setPendingChanges(_ changes: [ArchiveUpdateItem], of archive: ArchiveItem?) {
+        if let archive {
+            nestedDiffs[archive.id] = changes.isEmpty ? nil : changes
+        } else {
+            diff = changes
+        }
     }
 
     /// Whether there is an archive file to preview, extract or test from: the
@@ -1073,13 +1225,15 @@ extension ArchiveState {
         guard let target = destination ?? url else { return nil }
         // Save with nothing pending is a no-op. A Save As is not, even of a clean
         // archive onto its own file: its options have to reach every entry.
-        guard !diff.isEmpty || destination != nil else { return nil }
+        guard hasPendingChanges || destination != nil else { return nil }
         // Given no options, the format follows the target's name, and which
         // name is which format's is the catalog's to say — a `jar` is a zip. A
         // name that says nothing is written as a new archive starts out. For a
         // Save in place neither matters: the writer asks 7-Zip what the archive is.
         let format = catalog.writtenFormat(forExtension: target.pathExtension) ?? .newArchive
-        let saver = ArchiveSaver(
+        // With the changes of this archive, and of the archives opened within
+        // it once they are written: known only then.
+        let makeSaver = { [self] (items: [ArchiveUpdateItem]) in ArchiveSaver(
             source: url,
             // From the file's name, by the catalog's split patterns — not by
             // comparing it with `name`, which follows an archive opened inside
@@ -1090,7 +1244,7 @@ extension ArchiveState {
             },
             sourceAsOpened: openedFile,
             target: target,
-            items: diff,
+            items: items,
             options: options ?? CompressionOptions(
                 format: format, excludeMacData: defaults.bool(forKey: Keys.excludeMacData)),
             isSaveAs: destination != nil,
@@ -1105,25 +1259,45 @@ extension ArchiveState {
                         job, completed: Int64(completed), total: Int64(total), at: date)
                 }
             },
-            cancel: cancel)
+            cancel: cancel) }
 
         isSaving = true
         isBusy = true
         progress = 0
         updateStatus(.processing)
-        updateStatusText(String(localized: "saving...", bundle: .module, comment: "Archive operation status"))
+        updateStatusText(String(localized: "archiveStatusSaving", defaultValue: "Saving", bundle: .main))
         log.notice("Saving archive", context: [
             "target": target.lastPathComponent,
             "changes": "\(diff.count)",
             "new": "\(url == nil)"
         ])
 
+        // Where the archives inside are written, gone once the save is over,
+        // gone through or not: the next try writes them anew.
+        let scratch = scratchDirectory.appendingPathComponent("written-\(UUID().uuidString)")
         return Task {
+            defer { try? FileManager.default.removeItem(at: scratch) }
             do {
-                let saved = try await saver.save()
+                let items = try await writeBackNestedArchives(into: scratch, cancel: cancel)
+                let saved = try await makeSaver(items).save()
                 diff.removeAll()
+                nestedDiffs.removeAll()
                 self.progress = nil
                 log.notice("Archive saved", context: ["target": target.lastPathComponent])
+
+                // The list where it was, found again by name: the reload makes
+                // every entry anew (#251 G7, C2).
+                let shown = selectedItem.flatMap(namesFromTop(of:))
+                let selected = selectedItems.compactMap(namesFromTop(of:))
+                // And the archives inside that were open, outer ones first,
+                // with their passwords: the folder shown, the selection and
+                // the rows open may lie in them.
+                let openInside = entries.values
+                    .filter { $0.type != .root && $0.archiveTypeId != nil && $0.children != nil }
+                    .compactMap { inner in
+                        namesFromTop(of: inner).map { (names: $0, password: inner.url.flatMap { passwords[$0] }) }
+                    }
+                    .sorted { $0.names.count < $1.names.count }
 
                 // reload from disk so entries and indices reflect the file
                 let engines = pinnedEngines
@@ -1148,6 +1322,19 @@ extension ArchiveState {
                     readNames(as: readEncoding)
                     _ = try? await openTask?.value
                 }
+                // Opened again without a prompt: one whose password isn't
+                // known stays closed, and the window stays above it.
+                for inner in openInside {
+                    guard let item = entry(atNamesFromTop: inner.names), item.children == nil else { continue }
+                    try? await openInPlace(item: item, askingForPassword: false, cancel: nil, password: inner.password)
+                }
+                if let shown, !shown.isEmpty, let folder = entry(atNamesFromTop: shown), folder.isFolder || folder.children != nil {
+                    selectedItem = folder
+                    loadChildren()
+                }
+                selectedItems = selected.compactMap(entry(atNamesFromTop:))
+                rereadsAfterSave += 1
+                isReloadNeeded = true
                 self.isSaving = false
                 return .written
             } catch SevenZipError.cancelled {
@@ -1238,7 +1425,7 @@ extension ArchiveState {
                 let statusTask = receiveStatusUpdates(from: stream)
                 defer { statusTask.cancel() }
                 
-                updateStatusText(String(localized: "loading...", bundle: .module, comment: "Archive operation status"))
+                updateStatusText(String(localized: "archiveStatusLoading", defaultValue: "Loading", bundle: .main))
                 let loaderResult = try await archiveLoader.loadEntries(url: url)
                 // why does root have itself as child here?
                 if let tempDirectory = loaderResult.tempDirectory {
@@ -1249,7 +1436,7 @@ extension ArchiveState {
                 guard generation == self.openGeneration else { return }
 
                 if loaderResult.error != nil {
-                    updateStatusText(String(localized: "failed to load", bundle: .module, comment: "Archive operation status"))
+                    updateStatusText(String(localized: "errorOpenArchive", defaultValue: "Could not open archive", bundle: .main))
                     self.error = loaderResult.error
                     log.error("Archive load reported an error", context: ["file": url.lastPathComponent, "error": loaderResult.error ?? "?"])
                 }
@@ -1291,7 +1478,7 @@ extension ArchiveState {
                     }
                 }
 
-                updateStatusText(String(localized: "building tree...", bundle: .module, comment: "Archive operation status"))
+                updateStatusText(String(localized: "archiveStatusLoading", defaultValue: "Loading", bundle: .main))
                 
                 try Task.checkCancellation()
                 
@@ -1417,7 +1604,7 @@ extension ArchiveState {
                 //                  Then set the item.
                 self.isBusy = true
                 self.error = nil
-                updateStatusText(String(localized: "extracting...", bundle: .module, comment: "Archive operation status"))
+                updateStatusText(String(localized: "commonExtracting", defaultValue: "Extracting", bundle: .main))
                 
                 try await openFile(item)
             } else {
@@ -1501,9 +1688,93 @@ extension ArchiveState {
     ///
     /// - Parameter item: file to open
     public func openFile(_ item: ArchiveItem) async throws {
+        try await openFile(item, navigating: true)
+    }
+
+    /// Opens an archive inside the archive where it is listed, on its triangle:
+    /// what it holds hangs below its row, and the window stays where it is,
+    /// in its folder, with its title, selection and search (#251 B15). The
+    /// Quick Look preview opens one the same way. A file that turns out to be
+    /// no archive is left alone: nothing opens in another app.
+    ///
+    /// - Parameters:
+    ///   - askingForPassword: off while a drag opens it on hover, where a
+    ///     prompt would end the drag. One that needs a password nobody gave yet
+    ///     then stays closed and joins `lockedNested` (#251 G2).
+    ///   - cancel: set when the drag has moved on before it was unpacked: the
+    ///     extraction stops, and so does the rest.
+    public func openInPlace(item: ArchiveItem, askingForPassword: Bool = true, cancel: ExtractionCancelFlag? = nil) async throws {
+        try await openInPlace(item: item, askingForPassword: askingForPassword, cancel: cancel, password: nil)
+    }
+
+    /// - Parameter password: the one it was opened with before a save read
+    ///   the archive anew: its file is new, and `passwords` has it no more.
+    private func openInPlace(item: ArchiveItem, askingForPassword: Bool, cancel: ExtractionCancelFlag?, password: String?) async throws {
+        // One after the other: a drop on an archive a hover is still opening
+        // waits for that open, and finds it open, or locked.
+        let previous = openingInPlace
+        let opening = Task { @MainActor [weak self] () throws -> Void in
+            await previous?.value
+            try await self?.openInPlaceNow(item: item, askingForPassword: askingForPassword, cancel: cancel, password: password)
+        }
+        openingInPlace = Task { _ = await opening.result }
+        try await opening.value
+    }
+
+    private func openInPlaceNow(item: ArchiveItem, askingForPassword: Bool, cancel: ExtractionCancelFlag?, password: String?) async throws {
+        guard item.type == .file, item.children == nil else { return }
+        // what the status bar's Cancel stops, there before its button shows
+        let stop = cancel ?? ExtractionCancelFlag()
+        inPlaceCancel = stop
+        updateStatus(.processing)
+        isBusy = true
+        error = nil
+        updateStatusText(String(localized: "commonExtracting", defaultValue: "Extracting", bundle: .main))
+        passwordWasWanted = false
+        defer {
+            inPlaceCancel = nil
+            isBusy = false
+            updateStatusText(nil)
+            updateStatus(.done)
+        }
+        do {
+            try await openFile(item, navigating: false, asking: askingForPassword, cancel: stop, password: password)
+        } catch {
+            // unpacking it wanted the password of the archive around it, which
+            // a hover doesn't ask for: locked all the same
+            if passwordWasWanted { lockedNested.insert(item.id) }
+            throw error
+        }
+        if item.children == nil, passwordWasWanted {
+            lockedNested.insert(item.id)
+        } else {
+            lockedNested.remove(item.id)
+        }
+    }
+
+
+    /// A temporary folder no longer needed, deleted now rather than when the
+    /// window closes.
+    private func forget(_ directory: URL) async {
+        tempDirectories.removeAll { $0 == directory }
+        await CacheCleaner().remove([directory])
+    }
+
+    /// - Parameters:
+    ///   - navigating: whether the window goes into an archive it finds, or
+    ///     opens it in place below its row.
+    ///   - asking: off for the open on hover, which asks for no password
+    ///   - password: the archive's own, known already
+    private func openFile(
+        _ item: ArchiveItem,
+        navigating: Bool,
+        asking: Bool = true,
+        cancel: ExtractionCancelFlag? = nil,
+        password: String? = nil
+    ) async throws {
         // Extract the item first as we have to either open it in the system
         // default preview or treat it as an archive
-        let passwordResolver = makePasswordResolver()
+        let passwordResolver = makePasswordResolver(asking: asking)
         let archiveExtractor = ArchiveExtractor(
             archiveEngineSelector: self.effectiveEngineSelector,
             passwordResolver: passwordResolver
@@ -1512,13 +1783,24 @@ extension ArchiveState {
         guard let batch = try batchResolver.resolveBatches(for: [item], in: entries, using: self.effectiveEngineSelector).first else {
             throw ArchiveError.extractionFailed("Could not resolve batch for extraction")
         }
+        // stopped when a drag has moved on before it was unpacked
+        var stopWhenCancelled: ArchiveExtractionProgress?
+        if let cancel {
+            stopWhenCancelled = { _, _ in !cancel.isCancelled }
+        }
         let archiveExtractionResult = try await archiveExtractor.extract(
-            batch: batch
+            batch: batch,
+            onProgress: stopWhenCancelled
         )
         let tempDir = archiveExtractionResult.tempDir
         let tempUrl = archiveExtractionResult.url
             
         tempDirectories.append(tempDir)
+        if cancel?.isCancelled == true {
+            await forget(tempDir)
+            throw CancellationError()
+        }
+        if let password { passwords[tempUrl] = password }
         // We check by extension here because we don't want to end up
         // opening files like .xlsx as an archive. An Excel file (or any
         // other archived file that is basically a .zip file) should be
@@ -1537,22 +1819,33 @@ extension ArchiveState {
            let engine = effectiveEngineSelector.engine(for: detectionResult.type.id) {
             
             // set the services required for this nested archive
-            clearSearch()
+            if navigating { clearSearch() }
             item.set(
                 url: tempUrl,
                 typeId: detectionResult.type.id
             )
 
             // nested archive is extracted > time to parse its hierarchy
-            try await unfold(item, using: engine)
+            do {
+                try await unfold(item, using: engine, navigating: navigating, asking: asking, cancel: cancel)
+            } catch let stopped as CancellationError {
+                // cancelled while listed, or its row removed: its unpacked
+                // copy goes now, not when the window closes
+                await forget(tempDir)
+                throw stopped
+            }
 
             // set the nested archive as item
-            selectedItem = item
-            loadChildren()
-        } else {
+            if navigating {
+                selectedItem = item
+                loadChildren()
+            }
+        } else if navigating {
             // Could not detect any archive, just open the file in the system
             // editor — via the app-injected opener (no-op under tests).
             openFileExternally(tempUrl)
+        } else {
+            log.notice("Opened in place, but no archive", context: ["name": item.name])
         }
     }
     
@@ -1561,15 +1854,27 @@ extension ArchiveState {
     /// - Parameters:
     ///   - archiveItem: item to load as archive
     ///   - engine: engine to use
-    private func unfold(_ archiveItem: ArchiveItem, using engine: ArchiveEngine) async throws {
+    ///   - navigating: whether the window goes into it, taking its name as the
+    ///     title, or keeps its place while the archive opens below its row
+    ///   - asking: off for the open on hover, which asks for no password
+    ///   - cancel: set while it is listed: it stays closed
+    private func unfold(
+        _ archiveItem: ArchiveItem,
+        using engine: ArchiveEngine,
+        navigating: Bool,
+        asking: Bool,
+        cancel: ExtractionCancelFlag?
+    ) async throws {
         if let url = archiveItem.url {
             self.isBusy = true
             self.error = nil
-            self.name = url.lastPathComponent
-            self.ext = url.pathExtension
+            if navigating {
+                self.name = url.lastPathComponent
+                self.ext = url.pathExtension
+            }
             
             do {
-                let passwordResolver = makePasswordResolver()
+                let passwordResolver = makePasswordResolver(asking: asking)
                 let archiveLoader = ArchiveLoader(
                     archiveTypeDetector: self.archiveTypeDetector,
                     archiveEngineSelector: self.effectiveEngineSelector,
@@ -1581,7 +1886,7 @@ extension ArchiveState {
                 let statusTask = receiveStatusUpdates(from: stream)
                 defer { statusTask.cancel() }
                 
-                updateStatusText(String(localized: "loading...", bundle: .module, comment: "Archive operation status"))
+                updateStatusText(String(localized: "archiveStatusLoading", defaultValue: "Loading", bundle: .main))
                 let loaderResult = try await archiveLoader.loadEntries(url: url)
                 // Stays with the engine that read it, like the archive around it.
                 // One of that archive's format keeps its pin: the pin is per
@@ -1590,18 +1895,25 @@ extension ArchiveState {
                 if let used = loaderResult.engineType, pinnedEngines[loaderResult.type.id] == nil {
                     pinnedEngines[loaderResult.type.id] = used
                 }
+                // changed only by an engine that writes the format, as the
+                // archive around it (see `canBeEdited`)
+                if let used = loaderResult.engineType,
+                   loaderResult.type.engines.contains(where: { $0.id == used.configId && $0.canEdit }) {
+                    editableNested.insert(archiveItem.id)
+                }
                 
                 if let tempDirectory = loaderResult.tempDirectory {
                     tempDirectories.append(tempDirectory)
                 }
                 
                 if loaderResult.error != nil {
-                    updateStatusText(String(localized: "failed to load", bundle: .module, comment: "Archive operation status"))
-                    self.error = loaderResult.error
+                    updateStatusText(String(localized: "errorOpenArchive", defaultValue: "Could not open archive", bundle: .main))
+                    // no alert for the password a drag could not ask for: the row says it
+                    if asking || !passwordWasWanted { self.error = loaderResult.error }
                 }
-                self.selectedItem = archiveItem
+                if navigating { self.selectedItem = archiveItem }
                 
-                updateStatusText(String(localized: "building tree...", bundle: .module, comment: "Archive operation status"))
+                updateStatusText(String(localized: "archiveStatusLoading", defaultValue: "Loading", bundle: .main))
                 
                 var loadedEntries = loaderResult.entries
                 if !loaderResult.hasTree {
@@ -1609,6 +1921,20 @@ extension ArchiveState {
                     // keep a load error — a clean tree build does not undo it
                     self.error = builderResult.error ?? self.error
                     loadedEntries = builderResult.entries
+                }
+                // Cancelled while it was listed, or its row removed meanwhile:
+                // it stays closed, as it was, and what the listing found stays
+                // out, the tar a tar.gz unpacked to too (#251 G6).
+                if cancel?.isCancelled == true || entries[archiveItem.id] !== archiveItem {
+                    archiveItem.close()
+                    editableNested.remove(archiveItem.id)
+                    if let tempDirectory = loaderResult.tempDirectory { await forget(tempDirectory) }
+                    throw CancellationError()
+                }
+                // A tar.gz lists the tar it unpacks to, and its entries come out
+                // of that tar, as for the archive the window opened
+                if let listed = loaderResult.root.url {
+                    archiveItem.set(url: listed, typeId: loaderResult.type.id)
                 }
                 self.entries.merge(loadedEntries) { (current, _) in current }
                 
@@ -1618,9 +1944,12 @@ extension ArchiveState {
                 
                 self.isBusy = false
                 self.isReloadNeeded = true
-                self.selectedItems = []
+                if navigating { self.selectedItems = [] }
+            } catch let stopped as CancellationError {
+                self.isBusy = false
+                throw stopped
             } catch {
-                self.error = error.localizedDescription
+                if asking || !passwordWasWanted { self.error = error.localizedDescription }
                 self.isBusy = false
             }
         }
@@ -2032,61 +2361,99 @@ extension ArchiveState {
         }
     }
     
-    public func changeSelection(selection: IndexSet) {
-        log.debug("Selection changed: tableViewSelectionDidChange(_:)")
-        
-        guard selectedItem != nil, childItems != nil else { return }
+    /// Writes each archive opened within this one that has changes into a new
+    /// file, the deepest first; each such file then takes the place of its
+    /// entry in the archive around it (#251 G5). Returns this archive's changes
+    /// with those replacements. What is pending stays as it is until the whole
+    /// save has gone through: a failure anywhere leaves it to be saved again.
+    private func writeBackNestedArchives(into scratch: URL, cancel: ExtractionCancelFlag?) async throws -> [ArchiveUpdateItem] {
+        var nested = nestedDiffs.filter { !$0.value.isEmpty }
+        var own = diff
+        let depth = { [self] (id: UUID) in entries[id].map { pathUp(from: $0).count } ?? 0 }
+        while let id = nested.keys.max(by: { depth($0) < depth($1) }), let changes = nested.removeValue(forKey: id) {
+            guard let inner = entries[id], let source = inner.url, let index = inner.index, let path = inner.virtualPath else {
+                throw ArchiveError.saveRefused("An archive inside this one could not be written back.")
+            }
+            // a folder each: two archives inside can share a name
+            let folder = scratch.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let written = folder.appendingPathComponent(source.lastPathComponent)
+            let saver = ArchiveSaver(
+                source: source,
+                splitArchiveName: nil,
+                sourceAsOpened: nil,
+                target: written,
+                items: changes,
+                options: CompressionOptions(
+                    format: catalog.writtenFormat(forExtension: source.pathExtension) ?? .newArchive,
+                    excludeMacData: defaults.bool(forKey: Keys.excludeMacData)),
+                isSaveAs: false,
+                sourcePassword: passwords[source],
+                passwordResolver: makePasswordResolver(),
+                folderAccessProvider: nil,
+                onProgress: { _, _, _ in },
+                cancel: cancel)
+            _ = try await saver.save()
+            log.notice("Archive inside written back", context: ["name": inner.name, "changes": "\(changes.count)"])
 
-        // the ".." row selects nothing, nor does a row the list no longer has
-        selectedItems = selection.compactMap(listRows.item(at:))
+            // in the archive around it, the written file in place of its entry
+            let replacement: [ArchiveUpdateItem] = [.remove(sourceIndex: index), .addFile(archivePath: path, diskPath: written)]
+            if let around = inner.parent.flatMap({ entries[$0] }).flatMap(archive(holding:)) {
+                nested[around.id, default: []] += replacement
+            } else {
+                own += replacement
+            }
+        }
+        return own
+    }
 
-        // in case quick look is open right now, then change the
-        // previewed item
+    /// The names from the top level down to `item`, `["docs", "sub"]`; empty
+    /// for the top itself. Nil for an entry no longer in the archive.
+    public func namesFromTop(of item: ArchiveItem) -> [String]? {
+        let path = pathUp(from: item)
+        guard let outermost = path.last else { return [] }
+        // the way up reaches the top, unless an entry on it is gone
+        guard outermost.parent.flatMap({ entries[$0] })?.type == .root else { return nil }
+        return path.reversed().map(\.name)
+    }
+
+    /// `item` and each folder and archive inside above it, nearest first, the
+    /// top level left out: the way up the tree. It stops at an entry no longer
+    /// in the archive.
+    public func pathUp(from item: ArchiveItem) -> [ArchiveItem] {
+        sequence(first: item) { [entries] in $0.parent.flatMap { entries[$0] } }
+            .prefix { $0.type != .root }
+    }
+
+    /// The entry those names lead to from the top level, if it is there.
+    public func entry(atNamesFromTop names: [String]) -> ArchiveItem? {
+        var node = root
+        for name in names {
+            node = (node?.children ?? []).lazy.compactMap { self.entries[$0] }.first { $0.name == name }
+        }
+        return node
+    }
+
+    /// `items` without those inside a folder or an archive also among them. A
+    /// tree lets a folder be selected together with rows below it, and what
+    /// the folder brings must not come a second time on its own (#251 C4):
+    /// dragged out, each row is extracted on its own. Extracting a selection
+    /// needs none of this, its batches take each entry once already.
+    public func withoutNested(_ items: [ArchiveItem]) -> [ArchiveItem] {
+        let ids = Set(items.map(\.id))
+        return items.filter { item in !pathUp(from: item).dropFirst().contains { ids.contains($0.id) } }
+    }
+
+    /// What the list has selected, by entry rather than by row: the toolbar,
+    /// the status bar and the Quick Look panel act on it, and it stays with its
+    /// entries when the rows around them change (#251 C1, C2). With the Quick
+    /// Look panel open, the panel follows.
+    public func select(_ items: [ArchiveItem]) {
+        guard items.map(\.id) != selectedItems.map(\.id) else { return }
+        selectedItems = items
         if previewItemUrl != nil {
             updateSelectedItemForQuickLook()
         }
-    }
-    
-    public func selectionOffset(selection: IndexSet) -> IndexSet {
-        guard selectedItem != nil else { return selection }
-        let hasParent = showsParentRow
-        
-        var adjustedSelection: IndexSet = selection
-        if hasParent {
-            let shifted = selection.compactMap { idx -> Int? in
-                let v = idx + 1
-                return v < 0 ? nil : v
-            }
-            adjustedSelection = IndexSet(shifted)
-        } else {
-            adjustedSelection = selection
-        }
-        
-        return adjustedSelection
-    }
-}
-
-/// The rows of the archive list: the ".." row when it shows one, then the
-/// entries. A table answers from the rows it loaded until it loads new ones:
-/// the state's list changes at once, at every keystroke of a search, and a
-/// layout before the table's reload still asks for every row it had (#427).
-public struct ArchiveListRows {
-    public let items: [ArchiveItem]
-    public let hasParentRow: Bool
-
-    public init(items: [ArchiveItem], hasParentRow: Bool) {
-        self.items = items
-        self.hasParentRow = hasParentRow
-    }
-
-    public var count: Int { items.count + (hasParentRow ? 1 : 0) }
-
-    public func isParentRow(_ row: Int) -> Bool { hasParentRow && row == 0 }
-
-    /// The entry in `row`; nil for the ".." row and for a row past the end.
-    public func item(at row: Int) -> ArchiveItem? {
-        let index = hasParentRow ? row - 1 : row
-        return items.indices.contains(index) ? items[index] : nil
     }
 }
 

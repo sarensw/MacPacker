@@ -1,6 +1,6 @@
 //
 //  ArchivePreviewLoader.swift
-//  ArchivePreviewUI
+//  ArchiveUI
 //
 
 import AppKit
@@ -16,10 +16,13 @@ import Core
 /// there because 7-Zip used to be a subprocess, which an appex cannot spawn.
 @MainActor
 enum ArchivePreviewLoader {
-    static func makeState() -> ArchiveState {
+    /// - Parameter defaults: the app group's; a test hands in its own.
+    static func makeState(defaults: UserDefaults = .macPackerShared) -> ArchiveState {
         let catalog = ArchiveTypeCatalog()
-        let configStore = ArchiveEngineConfigStore(catalog: catalog, defaults: .macPackerShared)
+        let configStore = ArchiveEngineConfigStore(catalog: catalog, defaults: defaults)
         let selector = ArchiveEngineSelector(catalog: catalog, configStore: configStore)
-        return ArchiveState(catalog: catalog, engineSelector: selector)
+        let state = ArchiveState(catalog: catalog, engineSelector: selector)
+        state.showsHiddenFiles = Keys.showHiddenFilesEnabled(in: defaults)
+        return state
     }
 }

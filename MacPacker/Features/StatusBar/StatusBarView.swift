@@ -86,9 +86,15 @@ struct StatusBarView: View {
                 }
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    if archiveState.isBusy {
-                        CancelEngineActionButtonView() {
-                            archiveState.cancelCurrentOperation()
+                    if let dropHint = archiveState.dropHint {
+                        Text(verbatim: text(for: dropHint))
+                        Spacer()
+                    } else if archiveState.isBusy {
+                        // a save can't be stopped halfway (#251 G6)
+                        if !archiveState.isSaving {
+                            CancelEngineActionButtonView() {
+                                archiveState.cancelCurrentOperation()
+                            }
                         }
                         
                         ProgressView()
@@ -107,7 +113,7 @@ struct StatusBarView: View {
                     } else {
                         Text(.commonItemCount(archiveState.itemCount))
                         if let uncompressedSize = archiveState.uncompressedSize {
-                            Text(verbatim: " • \(SystemHelper.shared.format(bytes: uncompressedSize))")
+                            Text(verbatim: " • \(EntryText.size(uncompressedSize))")
                         }
 
                         Spacer()
@@ -121,7 +127,7 @@ struct StatusBarView: View {
                         } else {
                             Text(.commonSelectedCount(archiveState.selectedItems.count))
                             Text(verbatim: " • ")
-                            Text(verbatim: "\(SystemHelper.shared.format(bytes: archiveState.selectedItems.reduce(into: 0) { $0 += $1.uncompressedSize }))")
+                            Text(verbatim: "\(EntryText.size(archiveState.selectedItems.reduce(into: 0) { $0 += $1.uncompressedSize }))")
                         }
                     }
                 }
@@ -132,5 +138,19 @@ struct StatusBarView: View {
         }
         .padding(.windowSafeHorizontal)
         .frame(height: 27)
+    }
+
+    /// Where a file dragged over the window goes, or why it can't (#251 G2).
+    private func text(for hint: ArchiveDropHint) -> String {
+        switch hint {
+        case .addInto(let names):
+            String(localized: .commonAddToNamed(names.isEmpty ? archiveState.name ?? "" : names.joined(separator: " › ")))
+        case .cantChange(let name):
+            String(localized: .archiveDropCantChange(name))
+        case .needsPassword(let name):
+            String(localized: .archiveDropNeedsPassword(name))
+        case .opening(let name):
+            String(localized: .archiveDropOpening(name))
+        }
     }
 }
