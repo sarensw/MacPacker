@@ -34,14 +34,7 @@ public enum Keys {
     /// window (#280). Off by default.
     public static let extractOnOpen = "extractOnOpen"
 
-    // table settings
-    /// How the archive window lists an archive: `tree`, folders and archives
-    /// inside opening in place (the default), or `table`, one folder at a time
-    /// (#251 B18). The window's own: Quick Look always shows a tree. In the
-    /// app's own defaults, so a launch argument can pin it for one launch.
-    public static let archiveListStyle = "archiveListStyle"
-    /// The `..` row, in the table only.
-    public static let showParentRow = "showParentRow"
+    // list settings
     /// Whether the archive window and Quick Look list the files Finder hides,
     /// greyed out as Finder shows them. Off by default (#304).
     public static let showHiddenFiles = "showHiddenFiles"

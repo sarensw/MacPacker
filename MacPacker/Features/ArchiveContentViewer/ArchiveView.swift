@@ -20,7 +20,6 @@ struct ArchiveView: View {
     @Environment(\.fileDragOverWindow) private var fileDragOverWindow
     @EnvironmentObject private var state: ArchiveState
 
-    @AppStorage(Keys.showParentRow) var showParentRow: Bool = false
     @AppStorage(Keys.showHiddenFiles, store: .macPackerShared) var showHiddenFiles: Bool = false
 
     /// nil while no file is over the window; otherwise the zone the pointer is in.
@@ -77,9 +76,6 @@ struct ArchiveView: View {
                 dropZones(active: activeZone)
             }
         }
-        // The `..` row comes and goes with the setting, and the list only reloads
-        // on this flag — the toggle is in another window, so nothing else nudges it.
-        .onChange(of: showParentRow) { _, _ in state.isReloadNeeded = true }
         .onChange(of: showHiddenFiles) { _, show in state.showsHiddenFiles = show }
         .onAppear {
             if state.openWithUrls.count > 0 {
@@ -122,9 +118,6 @@ struct ArchiveView: View {
         // each was read, put into the archive and shown on its own: a thousand
         // files, a thousand times over.
         if zone == .add {
-            // where the drag sprang the window is where it goes: the drag's end
-            // must not take the window back before the files are read
-            state.endDrag(dropped: true)
             loadDroppedFileURLs(from: providers) { urls in
                 log.notice("Drop → add to current archive", context: ["files": "\(urls.count)"])
                 state.add(urls: urls)

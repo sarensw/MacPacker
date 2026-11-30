@@ -133,7 +133,7 @@ extension AllCoreTests {
 
         @Test func quickLookLeavesHiddenFilesOut() async throws {
             let state = try await open("hiddenFiles.zip")
-            let controller = ArchiveOutlineController(features: .preview, layout: .tree)
+            let controller = ArchiveOutlineController(features: .preview)
             let outline = try outline(of: controller)
             controller.state = state
 
@@ -145,7 +145,7 @@ extension AllCoreTests {
 
         @Test func quickLookGreysOutHiddenFilesWhenShown() async throws {
             let state = try await open("hiddenFiles.zip", showsHiddenFiles: true)
-            let controller = ArchiveOutlineController(features: .preview, layout: .tree)
+            let controller = ArchiveOutlineController(features: .preview)
             let outline = try outline(of: controller)
             controller.state = state
             #expect(rows(outline) == [".DS_Store", ".git", "folder", "readme.txt"])

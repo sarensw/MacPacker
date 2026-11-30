@@ -17,7 +17,7 @@ final class ContentViewController: NSViewController, ButtonBarDelegate {
     
     private let buttonBarViewController = ButtonBarViewController()
     /// The window's list, with what a preview may do: look, nothing more.
-    private let outlineController = ArchiveOutlineController(features: .preview, layout: .tree)
+    private let outlineController = ArchiveOutlineController(features: .preview)
     
     private let breadcrumbBar = NSView()
     private let stack = NSStackView()

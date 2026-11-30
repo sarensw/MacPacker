@@ -21,7 +21,7 @@ public struct ArchiveOutlineFeatures: OptionSet, Sendable {
 
     /// The list shows the folder the window is in and moves through the
     /// archive: a double click goes into a folder or an archive inside, or
-    /// opens a file in its app; ⌘↓ and ⌘↑; the `..` row of the Table layout.
+    /// opens a file in its app; ⌘↓ and ⌘↑.
     public static let navigation = Self(rawValue: 1 << 0)
     /// ⌫, ⌦ and Edit ▸ Delete delete the selection.
     public static let editing = Self(rawValue: 1 << 1)
@@ -47,24 +47,9 @@ public enum ArchiveFileDrag: Sendable {
     case entered, exited, ended
 }
 
-/// How the list lays out the entries.
-public enum ArchiveOutlineLayout: Sendable {
-    /// Folders and archives inside open in place on their triangle.
-    case tree
-    /// One folder at a time, without triangles or indent, as 7-Zip lists it.
-    case table
-}
-
 @MainActor
 public final class ArchiveOutlineController: NSViewController {
     public let features: ArchiveOutlineFeatures
-    public var layout: ArchiveOutlineLayout {
-        didSet {
-            guard layout != oldValue, isViewLoaded else { return }
-            applyLayout()
-            reload()
-        }
-    }
     public var state: ArchiveState? {
         didSet {
             guard state !== oldValue else { return }
@@ -97,8 +82,9 @@ public final class ArchiveOutlineController: NSViewController {
     /// Each opened folder's rows, sorted once per reload rather than for every
     /// row AppKit asks for.
     private var childrenCache: [UUID: [ArchiveItem]] = [:]
-    /// The `..` row of the Table layout: a stand-in for the folder above.
-    let parentRow = ArchiveItem(name: "..", virtualPath: "/", type: .root)
+    /// What a row past the end reads as. None can be, the rows being a
+    /// snapshot; this keeps a slip harmless.
+    private static let noRow = ArchiveItem(name: "", virtualPath: "/", type: .root)
     private var subscriptions: Set<AnyCancellable> = []
     /// Set while the list itself puts the state's selection on its rows.
     private var applyingSelection = false
@@ -112,10 +98,10 @@ public final class ArchiveOutlineController: NSViewController {
 
     /// A file is being dragged over the list: rows that can't take it fade.
     private(set) var isDraggingOver = false
-    /// The rows a drag opened by hovering, in the order it opened them.
-    private var openedByDrag: [ArchiveItem] = []
-    /// The drag those rows belong to: one that comes back finds them open.
-    private var dragSequence: Int?
+    /// Archives inside unpacked too slowly for AppKit's own hover expand,
+    /// opened by the list once in: closed again with the rows AppKit opened
+    /// when the drag leaves without a drop.
+    private var openedAfterHover: [ArchiveItem] = []
     /// Archives inside unpacked while the drag rests on them, without a
     /// spinner: AppKit's own hover expand finds them ready.
     private(set) var quietLoads: Set<UUID> = []
@@ -123,14 +109,6 @@ public final class ArchiveOutlineController: NSViewController {
     private var reloadsWhenTheDragEnds = false
     /// The archive whose top level was looked at for a single folder to open.
     private var openedSingleFolderOf: ObjectIdentifier?
-    /// The row a drag rests on, which springs open (table only).
-    private var springWait = SpringWait()
-    /// Where the spring-loading settings are read: the system's. Tests
-    /// inject their own.
-    var springSettings: UserDefaults = .standard
-    /// The table sprang into a folder under the drag, and NSOutlineView hasn't
-    /// asked where the drop goes since: the drop goes to the folder shown.
-    private(set) var dropsInShownFolder = false
     /// An archive inside being unpacked for the drag hovering over it, which
     /// stops once the drag moves on.
     private var hoverLoad: (item: ArchiveItem, cancel: ExtractionCancelFlag)?
@@ -141,9 +119,8 @@ public final class ArchiveOutlineController: NSViewController {
     private var seenRereads = 0
     private var dragOut: ArchiveDragOut?
 
-    public init(features: ArchiveOutlineFeatures, layout: ArchiveOutlineLayout) {
+    public init(features: ArchiveOutlineFeatures) {
         self.features = features
-        self.layout = layout
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -195,7 +172,7 @@ public final class ArchiveOutlineController: NSViewController {
             outlineView.doubleAction = #selector(doubleClicked(_:))
         }
         outlineView.menu = contextMenu
-        applyLayout()
+        outlineView.indentationPerLevel = 16
 
         view = NSView()
         view.translatesAutoresizingMaskIntoConstraints = false
@@ -262,12 +239,7 @@ public final class ArchiveOutlineController: NSViewController {
         }
     }
 
-    // MARK: - Layout and reload
-
-    private func applyLayout() {
-        // Table: no room for triangles, so the cells sit where a table puts them
-        outlineView.indentationPerLevel = layout == .table ? 0 : 16
-    }
+    // MARK: - Reload
 
     /// Lists the state anew: a new snapshot, the opened folders kept, the
     /// state's selection back on its rows.
@@ -305,7 +277,7 @@ public final class ArchiveOutlineController: NSViewController {
         // not on a save's rereading, which keeps what was left open or shut.
         if let state, let root = state.root, !topRows.isEmpty, openedSingleFolderOf != ObjectIdentifier(root) {
             openedSingleFolderOf = ObjectIdentifier(root)
-            if !reread, layout == .tree, !searching, state.selectedItem == nil || state.selectedItem === root,
+            if !reread, !searching, state.selectedItem == nil || state.selectedItem === root,
                topRows.count == 1, let only = topRows.first, only.isFolder {
                 outlineView.expandItem(only)
             }
@@ -325,8 +297,7 @@ public final class ArchiveOutlineController: NSViewController {
         guard features.contains(.navigation) else {
             return state.root.map(state.displayedChildren(of:)) ?? []
         }
-        let parent = layout == .table && state.showsParentRow ? [parentRow] : []
-        return parent + (state.childItems ?? [])
+        return state.childItems ?? []
     }
 
     private func observeState() {
@@ -407,10 +378,9 @@ public final class ArchiveOutlineController: NSViewController {
         if let first = rows.first { outlineView.scrollRowToVisible(first) }
     }
 
-    /// The entries of the selected rows; the `..` row is none.
+    /// The entries of the selected rows.
     public var selectedItems: [ArchiveItem] {
         outlineView.selectedRowIndexes.compactMap { outlineView.item(atRow: $0) as? ArchiveItem }
-            .filter { $0 !== parentRow }
     }
 
     // MARK: - Actions
@@ -418,11 +388,7 @@ public final class ArchiveOutlineController: NSViewController {
     @objc private func doubleClicked(_ sender: Any?) {
         let row = outlineView.clickedRow
         guard row >= 0, let item = outlineView.item(atRow: row) as? ArchiveItem else { return }
-        if item === parentRow {
-            state?.openParent()
-        } else {
-            state?.open(item: item)
-        }
+        state?.open(item: item)
     }
 
     /// ⌘↓: into the selected folder or archive, or the selected file opened.
@@ -502,6 +468,7 @@ public final class ArchiveOutlineController: NSViewController {
             // a drag that moved on leaves it closed
             if !quiet, !children(of: item).isEmpty, !(duringDrag && cancel.isCancelled) {
                 outlineView.expandItem(item)
+                if duringDrag, isDraggingOver { openedAfterHover.append(item) }
             }
         }
     }
@@ -523,7 +490,7 @@ public final class ArchiveOutlineController: NSViewController {
 
     fileprivate func children(of item: Any?) -> [ArchiveItem] {
         guard let node = item as? ArchiveItem else { return topRows }
-        guard node !== parentRow, let state else { return [] }
+        guard let state else { return [] }
         if let cached = childrenCache[node.id] { return cached }
         let rows = state.displayedChildren(of: node)
         childrenCache[node.id] = rows
@@ -542,11 +509,11 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
     public func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any {
         let rows = children(of: item)
         // a snapshot cannot shrink under AppKit; the guard only keeps a slip harmless
-        return rows.indices.contains(index) ? rows[index] : parentRow
+        return rows.indices.contains(index) ? rows[index] : Self.noRow
     }
 
     public func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool {
-        guard layout == .tree, let node = item as? ArchiveItem, node !== parentRow else { return false }
+        guard let node = item as? ArchiveItem else { return false }
         // search results come from every level at once: a flat list
         if features.contains(.navigation), state?.isSearching == true { return false }
         return !children(of: node).isEmpty || isUnopenedArchive(node)
@@ -570,23 +537,29 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
         return false
     }
 
-    public func outlineViewItemDidExpand(_ notification: Notification) {
-        if isDraggingOver, let item = notification.userInfo?["NSObject"] as? ArchiveItem {
-            openedByDrag.append(item)
-        }
-    }
-
     // MARK: - Drops
 
-    /// Where a file dropped on `row` goes: a folder or an archive inside takes
-    /// it, a file row hands it to its folder, empty space to the folder shown.
-    private func dropTarget(for row: ArchiveItem?) -> ArchiveItem? {
+    /// A folder or an archive inside: a file dropped on its row goes into it,
+    /// and a drag resting on it opens it.
+    private func isFolderLike(_ item: ArchiveItem) -> Bool {
+        item.isFolder || item.archiveTypeId != nil || isUnopenedArchive(item)
+    }
+
+    /// Where a file dropped on `item` goes: into it, a folder or an archive
+    /// inside; from a file row into that file's folder; with no item (the
+    /// top level, between its rows or below them), into the folder shown.
+    private func dropTarget(for item: ArchiveItem?) -> ArchiveItem? {
         guard let state else { return nil }
-        let shown = state.selectedItem ?? state.root
-        guard let row, row !== parentRow else { return shown }
-        if row.isFolder || row.archiveTypeId != nil || isUnopenedArchive(row) { return row }
-        // its own folder, also for a search result listed away from it
-        return row.parent.flatMap { state.entries[$0] } ?? state.root
+        guard let item else { return state.selectedItem ?? state.root }
+        return isFolderLike(item) ? item : dropTarget(for: outlineView.parent(forItem: item) as? ArchiveItem)
+    }
+
+    /// Where AppKit shows the drop, as BetterZip and Finder's list show it: a
+    /// folder's row lights up, between rows a line marks the place in the
+    /// folder the file goes into. On a file row, the line at that file's place.
+    func dropPosition(on item: ArchiveItem?, at index: Int) -> (item: ArchiveItem?, index: Int) {
+        guard index == NSOutlineViewDropOnItemIndex, let item, !isFolderLike(item) else { return (item, index) }
+        return (outlineView.parent(forItem: item) as? ArchiveItem, outlineView.childIndex(forItem: item))
     }
 
     /// What the status bar says the file would do.
@@ -601,34 +574,26 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
     }
 
     public func outlineView(_ outlineView: NSOutlineView, validateDrop info: NSDraggingInfo, proposedItem item: Any?, proposedChildIndex index: Int) -> NSDragOperation {
-        dropsInShownFolder = false
         guard features.contains(.dropTargets), let state, !(info.draggingSource is ArchiveOutlineView) else { return [] }
-        if !isDraggingOver { beginDragOver(info) }
-        var row = item as? ArchiveItem
-        if index != NSOutlineViewDropOnItemIndex {
-            // between two rows AppKit proposes their folder: the row under the
-            // pointer decides, an archive inside's own row included
-            let at = outlineView.row(at: outlineView.convert(info.draggingLocation, from: nil))
-            row = at >= 0 ? outlineView.item(atRow: at) as? ArchiveItem : nil
+        if !isDraggingOver { beginDragOver() }
+        let proposed = item as? ArchiveItem
+        let position = dropPosition(on: proposed, at: index)
+        if position.item !== proposed || position.index != index {
+            outlineView.setDropItem(position.item, dropChildIndex: position.index)
         }
-        guard let target = dropTarget(for: row) else { return [] }
+        guard let target = dropTarget(for: proposed) else { return [] }
         // the hover's archive stops unpacking once the drag has moved on
-        if let load = hoverLoad, load.item !== row, !(row.map { isInside($0, load.item) } ?? false) {
+        if let load = hoverLoad, load.item !== proposed, !(proposed.map { isInside($0, load.item) } ?? false) {
             load.cancel.cancel()
             hoverLoad = nil
         }
-        // An archive inside under the pointer is unpacked while the drag rests
-        // on it: AppKit's own hover expand then finds it ready, and opens it
-        // as it opens a folder, with the same flash after the same wait.
-        if let row, row === target, isUnopenedArchive(row), state.canChange(row),
-           !state.lockedNested.contains(row.id), !loadingItems.contains(row.id) {
-            openNestedArchive(row, quietly: true)
+        // An archive inside the drag rests on is unpacked meanwhile: AppKit's
+        // own hover expand then finds it ready, and opens it as it opens a
+        // folder, after the same wait.
+        if let proposed, index == NSOutlineViewDropOnItemIndex, isUnopenedArchive(proposed), state.canChange(proposed),
+           !state.lockedNested.contains(proposed.id), !loadingItems.contains(proposed.id) {
+            openNestedArchive(proposed, quietly: true)
         }
-        // the folder row itself is the target, its block outlined; the folder
-        // shown, or one with no row (a search result's), is the whole list
-        let shown = state.selectedItem ?? state.root
-        let targetRow: ArchiveItem? = target === shown || outlineView.row(forItem: target) < 0 ? nil : target
-        outlineView.setDropItem(targetRow, dropChildIndex: NSOutlineViewDropOnItemIndex)
         dropTargetItem = target
 
         guard state.canChange(target) else {
@@ -641,22 +606,21 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
         } else if state.lockedNested.contains(target.id) {
             hint(.needsPassword(target.name))
         } else {
+            let shown = state.selectedItem ?? state.root
             hint(.addInto(target === shown ? [] : state.namesFromTop(of: target) ?? []))
         }
         return .copy
     }
 
     public func outlineView(_ outlineView: NSOutlineView, acceptDrop info: NSDraggingInfo, item: Any?, childIndex index: Int) -> Bool {
-        let target = dropTargetItem
-        PreviewLog.general.debug("Drop on the list", context: [
-            "target": target?.name ?? "none",
-            "canChange": String(target.map { state?.canChange($0) ?? false } ?? false),
-        ])
-        finishDrag(droppedInto: target)
+        let urls = info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        let target = dropTargetItem.flatMap { target in
+            !urls.isEmpty && state?.canChange(target) == true ? target : nil
+        }
+        PreviewLog.general.debug("Drop on the list", context: ["target": target?.name ?? "none"])
+        leaveDrag(droppedInto: target)
         onFileDrag?(.ended)
-        guard let state, let target, state.canChange(target),
-              let urls = info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL],
-              !urls.isEmpty else { return false }
+        guard let state, let target else { return false }
         PreviewLog.general.notice("Files dropped on the list", context: ["files": String(urls.count)])
         guard isUnopenedArchive(target) else {
             state.add(urls: urls, into: target)
@@ -685,35 +649,33 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
         state?.pathUp(from: item).dropFirst().contains { $0 === folder } ?? false
     }
 
-    private func beginDragOver(_ info: NSDraggingInfo) {
+    private func beginDragOver() {
         isDraggingOver = true
-        if info.draggingSequenceNumber != dragSequence {
-            // another drag: what an earlier one opened and left open stays open
-            dragSequence = info.draggingSequenceNumber
-            openedByDrag = []
-        }
         onFileDrag?(.entered)
         restyleRows()
     }
 
     /// The drag left the list, or ended over it without a drop.
     func dragLeft(ended: Bool) {
-        springWait = SpringWait()
         if isDraggingOver { PreviewLog.general.debug("Drag left the list", context: ["ended": String(ended)]) }
-        if ended { finishDrag() } else { leaveDrag() }
+        leaveDrag()
         onFileDrag?(ended ? .ended : .exited)
     }
 
-    /// The drag left the list: the rows look as before, and what it opened
-    /// stays open, for a drag that comes back (user, 2026-11-24: a drag that
-    /// strayed out of the window closed every level opened on the way).
-    private func leaveDrag(keepingLoadOf target: ArchiveItem? = nil) {
+    /// The drag left the list, or ended over it, dropped into `target` or
+    /// not: the rows look as before. Without a drop, what the hover opened
+    /// closes again, as AppKit closes the rows it opened itself.
+    private func leaveDrag(droppedInto target: ArchiveItem? = nil) {
         guard isDraggingOver else { return }
         isDraggingOver = false
         // an archive inside still being unpacked for the hover keeps on if the
         // file was dropped on it: the drop's own open waits for it
         if let load = hoverLoad, load.item !== target { load.cancel.cancel() }
         hoverLoad = nil
+        if target == nil {
+            for item in openedAfterHover.reversed() { outlineView.collapseItem(item) }
+        }
+        openedAfterHover = []
         dropTargetItem = nil
         hint(nil)
         if reloadsWhenTheDragEnds {
@@ -722,88 +684,6 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
         } else {
             restyleRows()
         }
-    }
-
-    /// The drag is over: the rows it opened close again, except the ones the
-    /// file went into.
-    func finishDrag(droppedInto target: ArchiveItem? = nil) {
-        leaveDrag(keepingLoadOf: target)
-        for item in openedByDrag.reversed() where !(target.map { $0 === item || isInside($0, item) } ?? false) {
-            outlineView.collapseItem(item)
-        }
-        openedByDrag = []
-        dragSequence = nil
-        springWait = SpringWait()
-        dropsInShownFolder = false
-        // Without a drop, the window goes back to the folder it showed when the
-        // drag came: the drag sprang it elsewhere. A drop stays where the file
-        // went.
-        state?.endDrag(dropped: target != nil)
-    }
-
-    // MARK: - Spring-loading in the table
-
-    /// In the table, where rows have no triangles, a row the drag rests on
-    /// springs open after the system's spring-loading delay, as a folder in
-    /// Finder does: a folder, an archive inside that is unpacked already (the
-    /// drag's quiet unpacking did that), or the `..` row, which goes up. The
-    /// tree opens rows in place, by NSOutlineView's own hover expand.
-    ///
-    /// AppKit's own spring-loading (NSSpringLoadingDestination) doesn't do it:
-    /// it arms on pointer movement, and NSOutlineView resets it as its drop row
-    /// moves, so a pointer resting on a row never springs it. AppKit sends
-    /// drag updates all the while the pointer rests; the wait runs on them.
-    func dragUpdated(_ info: NSDraggingInfo, now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
-        let row = springTarget(info)
-        guard springWait.update(on: row, at: info.draggingLocation, now: now, settings: springSettings),
-              let row, let state else { return }
-        PreviewLog.general.debug("Sprang open", context: ["up": row === parentRow ? "yes" : "no"])
-        // at once, under the drag: a step left for later came after the
-        // drag's end, and the window stayed where it had sprung
-        state.spring(into: row === parentRow ? nil : row)
-        showFolderUnderDrag()
-    }
-
-    /// The table shows the folder the drag went into, at once. Its rows are
-    /// swapped, not reloaded: a reload under a drag loses the drop.
-    private func showFolderUnderDrag() {
-        reloadsWhenTheDragEnds = false
-        // NSOutlineView refuses the drop after its rows change under a drag,
-        // without asking again until the pointer moves. Till then the drop
-        // goes to the folder now shown, the list's own doing.
-        dropTargetItem = state?.selectedItem ?? state?.root
-        dropsInShownFolder = true
-        hint(.addInto([]))
-        let shown = topRows.count
-        childrenCache.removeAll()
-        topRows = currentTopRows()
-        outlineView.beginUpdates()
-        outlineView.removeItems(at: IndexSet(integersIn: 0..<shown), inParent: nil, withAnimation: [])
-        outlineView.insertItems(at: IndexSet(integersIn: 0..<topRows.count), inParent: nil, withAnimation: [])
-        outlineView.endUpdates()
-        applySelection()
-    }
-
-    /// What the list answers for a drag NSOutlineView refuses after a spring.
-    var operationAfterSpring: NSDragOperation? {
-        guard dropsInShownFolder, let state, let target = dropTargetItem, state.canChange(target) else { return nil }
-        return .copy
-    }
-
-    /// The drop NSOutlineView refused after a spring, taken by the list.
-    func dropAfterSpring(_ info: NSDraggingInfo) -> Bool {
-        guard dropsInShownFolder else { return false }
-        return outlineView(outlineView, acceptDrop: info, item: nil, childIndex: NSOutlineViewDropOnItemIndex)
-    }
-
-    private func springTarget(_ info: NSDraggingInfo) -> ArchiveItem? {
-        guard layout == .table, features.contains(.navigation), features.contains(.dropTargets),
-              let state, !state.isSearching else { return nil }
-        let at = outlineView.row(at: outlineView.convert(info.draggingLocation, from: nil))
-        guard at >= 0, let row = outlineView.item(atRow: at) as? ArchiveItem else { return nil }
-        if row === parentRow { return state.canGoUp ? row : nil }
-        guard row.isFolder || (row.archiveTypeId != nil && row.children != nil) else { return nil }
-        return state.canChange(row) ? row : nil
     }
 
     /// Redraws the rows' text: faded while a drag can't drop on them.
@@ -847,8 +727,7 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
     }
 
     public func outlineView(_ outlineView: NSOutlineView, pasteboardWriterForItem item: Any) -> NSPasteboardWriting? {
-        guard features.contains(.dragOut), let state,
-              let item = item as? ArchiveItem, item !== parentRow else { return nil }
+        guard features.contains(.dragOut), let state, let item = item as? ArchiveItem else { return nil }
         // a row inside a folder dragged along comes with the folder (#251 C4)
         let dragged = state.selectedItems.contains { $0 === item } ? state.selectedItems : [item]
         guard state.withoutNested(dragged).contains(where: { $0 === item }) else { return nil }
@@ -871,13 +750,12 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
         cellView.identifier = identifier
         // greyed out, as Finder shows a hidden file
         if item.isHidden { cellView.alphaValue = 0.5 }
-        let isParent = item === parentRow
         // while a drag is over the list, the text of rows that can't take it fades
-        let faded = isDraggingOver && !isParent && !canTakeDrop(item)
+        let faded = isDraggingOver && !canTakeDrop(item)
 
         switch column {
         case .name:
-            addName(of: item, isParent: isParent, to: cellView)
+            addName(of: item, to: cellView)
         case .compressedSize, .uncompressedSize:
             addSecondaryText(EntryText.size(of: item, packed: column == .compressedSize), to: cellView, alignedRight: true)
         case .modificationDate:
@@ -896,7 +774,7 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
     }
 
     /// The icon, or a spinner while an archive inside is unpacked, and the name.
-    private func addName(of item: ArchiveItem, isParent: Bool, to cellView: NSTableCellView) {
+    private func addName(of item: ArchiveItem, to cellView: NSTableCellView) {
         let leadingView: NSView
         if loadingItems.contains(item.id), !quietLoads.contains(item.id) {
             let spinner = NSProgressIndicator()
@@ -907,9 +785,7 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
             leadingView = spinner
         } else {
             let icon: NSImage
-            if isParent {
-                icon = NSWorkspace.shared.icon(for: .folder)
-            } else if let cached = item.icon {
+            if let cached = item.icon {
                 icon = cached
             } else {
                 icon = item.isFolder ? NSWorkspace.shared.icon(for: .folder)
@@ -930,7 +806,7 @@ extension ArchiveOutlineController: NSOutlineViewDataSource, NSOutlineViewDelega
         leadingView.setContentHuggingPriority(.required, for: .horizontal)
         leadingView.setContentCompressionResistancePriority(.required, for: .horizontal)
 
-        let label = NSTextField(labelWithString: isParent ? ".." : item.name)
+        let label = NSTextField(labelWithString: item.name)
         label.translatesAutoresizingMaskIntoConstraints = false
         label.usesSingleLineMode = true
         label.lineBreakMode = .byTruncatingTail
@@ -1019,22 +895,6 @@ public final class ArchiveOutlineView: NSOutlineView, NSMenuItemValidation {
         return operation
     }
 
-    /// Sent all the while a drag is over the list, at rest too.
-    public override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
-        let operation = super.draggingUpdated(sender)
-        controller?.dragUpdated(sender)
-        if operation.isEmpty, let afterSpring = controller?.operationAfterSpring { return afterSpring }
-        return operation
-    }
-
-    public override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        super.prepareForDragOperation(sender) || controller?.dropsInShownFolder == true
-    }
-
-    public override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        super.performDragOperation(sender) || controller?.dropAfterSpring(sender) == true
-    }
-
     public override func draggingExited(_ sender: NSDraggingInfo?) {
         super.draggingExited(sender)
         controller?.dragLeft(ended: false)
@@ -1045,12 +905,6 @@ public final class ArchiveOutlineView: NSOutlineView, NSMenuItemValidation {
     /// it, handed the window no drag ever after.
     public override func draggingEnded(_ sender: NSDraggingInfo) {
         controller?.dragLeft(ended: true)
-    }
-
-    /// The controller closes what a drag opened, all but the rows the file
-    /// went into.
-    public override func shouldCollapseAutoExpandedItems(forDeposited deposited: Bool) -> Bool {
-        false
     }
 
     /// A right click outside the selection acts on the row clicked: it is
@@ -1166,43 +1020,4 @@ final class ArchiveDragOut: NSObject, NSFilePromiseProviderDelegate, @unchecked 
 /// every column.
 final class DetailCellView: NSTableCellView {
     override var draggingImageComponents: [NSDraggingImageComponent] { [] }
-}
-
-/// A drag resting on one target for the system's spring-loading delay
-/// (Accessibility ▸ Pointer Control ▸ Spring-loading), as Finder's folders
-/// spring open. Fed every drag update, it says when to spring.
-struct SpringWait {
-    private var target: ObjectIdentifier?
-    private var since: TimeInterval = 0
-    private var location: NSPoint?
-    private var armed = true
-
-    /// True once the drag has rested on `target` for the delay. Then nothing
-    /// springs until the pointer moves: what comes under a resting pointer,
-    /// the folder sprung into or the one gone up to, doesn't spring by itself.
-    ///
-    /// - Parameter settings: where the system's spring-loading settings are
-    ///   read; tests pass their own
-    mutating func update(on target: AnyObject?, at location: NSPoint,
-                                now: TimeInterval = ProcessInfo.processInfo.systemUptime,
-                                settings: UserDefaults = .standard) -> Bool {
-        if location != self.location {
-            self.location = location
-            if !armed {
-                armed = true
-                since = now
-            }
-        }
-        let id = target.map(ObjectIdentifier.init)
-        guard id == self.target else {
-            self.target = id
-            since = now
-            return false
-        }
-        let enabled = settings.object(forKey: "com.apple.springing.enabled") as? Bool ?? true
-        let delay = settings.object(forKey: "com.apple.springing.delay") as? Double ?? 0.5
-        guard armed, id != nil, enabled, now - since >= delay else { return false }
-        armed = false
-        return true
-    }
 }

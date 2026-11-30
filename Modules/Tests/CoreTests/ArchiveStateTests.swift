@@ -296,7 +296,8 @@ extension AllCoreTests {
             #expect(state.selectedItems.isEmpty, "a result the top level does not list is still selected")
         }
 
-        @Test func parentRowFollowsTheSetting() async throws {
+        /// Back and ⌘↑ go up from a folder, not from the top level.
+        @Test func onlyAFolderCanGoUp() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
             let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
@@ -304,23 +305,14 @@ extension AllCoreTests {
             state.open(url: url)
             try await state.openTask?.value
 
-            // At the root there is nothing above, whatever the setting says.
             #expect(state.canGoUp == false)
-            #expect(state.showsParentRow == false)
 
             let dirChild = state.root!.children!
                 .compactMap { state.entries[$0] }
                 .first(where: { $0.type == .directory })!
             try await state.openAsync(item: dirChild)
 
-            // Off by default: the toolbar button and ⌘↑ are the way up.
             #expect(state.canGoUp)
-            #expect(state.showsParentRow == false)
-
-            UserDefaults.standard.set(true, forKey: Keys.showParentRow)
-            defer { UserDefaults.standard.removeObject(forKey: Keys.showParentRow) }
-
-            #expect(state.showsParentRow)
         }
     }
 

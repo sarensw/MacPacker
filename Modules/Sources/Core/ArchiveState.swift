@@ -103,9 +103,6 @@ public class ArchiveState: ObservableObject {
     /// Set when a password was wanted while none could be asked for: by the
     /// open on hover running, the only one that asks for none.
     private var passwordWasWanted = false
-    /// Where the window was when a file dragged over it sprang it elsewhere:
-    /// a drag that ends without a drop goes back there (#251 G2).
-    private var folderBeforeSpring: ArchiveItem?
     /// The last open in place, which the next one waits for.
     private var openingInPlace: Task<Void, Never>?
     /// What stops the open in place under way, from the status bar's Cancel.
@@ -227,10 +224,10 @@ public class ArchiveState: ObservableObject {
     /// the app-wide center that feeds the extraction progress window;
     /// tests inject their own instance.
     public var progressCenter: ExtractionProgressCenter = .shared
-    /// Where this state reads its settings: the ".." row, and whether a save
-    /// given no options leaves Mac-specific data out. Not the hidden files: that
-    /// setting lives in the app group the extensions share, read through `Keys`.
-    /// Tests inject their own.
+    /// Where this state reads its settings: whether a save given no options
+    /// leaves Mac-specific data out. Not the hidden files: that setting lives
+    /// in the app group the extensions share, read through `Keys`. Tests
+    /// inject their own.
     var defaults: UserDefaults = .standard
     /// Where the sort order is read: the app group, so the window and Quick
     /// Look list in the same order (#251 B9, H6). Tests inject their own.
@@ -372,7 +369,6 @@ extension ArchiveState {
         self.nestedDiffs = [:]
         self.editableNested = []
         self.lockedNested = []
-        self.folderBeforeSpring = nil
         // A failed open sets its reason after this, so its alert still shows.
         self.openError = nil
         self.saveError = nil
@@ -495,15 +491,6 @@ extension ArchiveState {
     public var canGoUp: Bool {
         guard let selectedItem else { return false }
         return selectedItem.type != .root
-    }
-
-    /// Whether the table shows the ".." row at the top: off unless the user
-    /// switches it on, and never in search results (they come from all levels
-    /// at once, so there is no single parent to go up to). The toolbar's back
-    /// button and ⌘↑ go up either way.
-    public var showsParentRow: Bool {
-        guard !isSearching, canGoUp else { return false }
-        return defaults.bool(forKey: Keys.showParentRow)
     }
 
     /// Updates the live search. Every change re-filters the entries; clearing
@@ -1686,40 +1673,6 @@ extension ArchiveState {
         updateStatus(.done)
     }
     
-    /// A file dragged over the window rests on a folder, or on an archive
-    /// inside that is open already: the window goes into it. Nil for the
-    /// `..` row: it goes up (#251 G2). At once, while the drag is still
-    /// there: a step left for later could come after its end.
-    public func spring(into folder: ArchiveItem?) {
-        let shown = selectedItem ?? root
-        if let folder {
-            guard folder.isFolder || folder.children != nil else { return }
-            clearSearch()
-            selectedItem = folder
-            loadChildren()
-            selectedItems = []
-            isReloadNeeded = true
-        } else {
-            guard canGoUp else { return }
-            openParent()
-        }
-        if folderBeforeSpring == nil { folderBeforeSpring = shown }
-    }
-
-    /// The drag over the window is over, wherever it went. Dropped into
-    /// this archive, the window stays where the file went; else it goes back
-    /// where the drag found it, from wherever the drag sprang it.
-    public func endDrag(dropped: Bool) {
-        guard let start = folderBeforeSpring else { return }
-        folderBeforeSpring = nil
-        guard !dropped, start !== (selectedItem ?? root), start === root || entries[start.id] != nil else { return }
-        clearSearch()
-        selectedItem = start
-        loadChildren()
-        selectedItems = []
-        isReloadNeeded = true
-    }
-
     /// Opens an item upon double click (typical use case). When the double clicked item is
     /// an archive that we know, we're extracting it into a temp folder and extending our current tree
     /// and show the content seamlessly in the archive window. If this is a regular file, we're extracting

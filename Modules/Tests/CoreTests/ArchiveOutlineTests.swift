@@ -38,21 +38,11 @@ extension AllCoreTests {
             return state
         }
 
-        private func makeList(_ features: ArchiveOutlineFeatures, _ layout: ArchiveOutlineLayout, for state: ArchiveState) -> ArchiveOutlineController {
-            let controller = ArchiveOutlineController(features: features, layout: layout)
+        private func makeList(_ features: ArchiveOutlineFeatures, for state: ArchiveState) -> ArchiveOutlineController {
+            let controller = ArchiveOutlineController(features: features)
             _ = controller.view
             controller.state = state
-            controller.springSettings = springing()
             return controller
-        }
-
-        /// Spring-loading as macOS ships it, whatever this Mac says: on, after
-        /// half a second.
-        private func springing() -> UserDefaults {
-            let settings = UserDefaults(suiteName: "ArchiveOutlineTests-springing")!
-            settings.set(true, forKey: "com.apple.springing.enabled")
-            settings.set(0.5, forKey: "com.apple.springing.delay")
-            return settings
         }
 
         private func names(_ controller: ArchiveOutlineController) -> [String] {
@@ -66,8 +56,8 @@ extension AllCoreTests {
         }
 
         /// #251 A1. An archive holding a single folder at its top opens it in
-        /// the tree, in the window and in Quick Look; not in the table, and not
-        /// again after a save, which keeps it as it was left.
+        /// the tree, in the window and in Quick Look; not again after a save,
+        /// which keeps it as it was left.
         @Test func aSingleFolderAtTheTopOpensByItself() async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -87,10 +77,9 @@ extension AllCoreTests {
             try await state.openTask?.value
             let project = try #require(state.childItems?.first { $0.name == "project" })
 
-            let window = makeList(.window, .tree, for: state)
+            let window = makeList(.window, for: state)
             #expect(window.outlineView.isItemExpanded(project), "the single folder stayed shut")
-            #expect(makeList(.preview, .tree, for: state).outlineView.isItemExpanded(project), "not in Quick Look")
-            #expect(!makeList(.window, .table, for: state).outlineView.isItemExpanded(project))
+            #expect(makeList(.preview, for: state).outlineView.isItemExpanded(project), "not in Quick Look")
 
             window.outlineView.collapseItem(project)
             try await addAndSave(state, in: dir)
@@ -105,7 +94,7 @@ extension AllCoreTests {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let state = try await openArchive(in: dir)
-            let list = makeList(.window, .tree, for: state)
+            let list = makeList(.window, for: state)
             let docs = try #require(state.childItems?.first { $0.name == "docs" })
             list.outlineView.expandItem(docs)
             let second = try makeTempDir()
@@ -142,7 +131,7 @@ extension AllCoreTests {
             state.showsHiddenFiles = false
             state.open(url: archive)
             try await state.openTask?.value
-            let list = makeList(.window, .tree, for: state)
+            let list = makeList(.window, for: state)
             let docs = try #require(state.childItems?.first { $0.name == "docs" })
             list.outlineView.expandItem(docs)
             #expect(!names(list).contains(".secret"))
@@ -159,21 +148,18 @@ extension AllCoreTests {
         }
 
         /// #251 D1. Search results are a flat list: no row of it has a
-        /// triangle, in the tree or in the table.
+        /// triangle.
         @Test func searchResultsHaveNoTriangles() async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let state = try await openArchive(in: dir)
-            for layout in [ArchiveOutlineLayout.tree, .table] {
-                let list = makeList(.window, layout, for: state)
-                state.search("s")
-                #expect(try await eventually { names(list).contains("docs") && names(list).contains("sub") }, "\(names(list))")
-                let docs = try #require(state.entries.values.first { $0.name == "docs" })
-                let sub = try #require(state.entries.values.first { $0.name == "sub" })
-                #expect(!list.outlineView(list.outlineView, isItemExpandable: docs), "\(layout): docs has a triangle")
-                #expect(!list.outlineView(list.outlineView, isItemExpandable: sub), "\(layout): sub has a triangle")
-                state.search("")
-            }
+            let list = makeList(.window, for: state)
+            state.search("s")
+            #expect(try await eventually { names(list).contains("docs") && names(list).contains("sub") }, "\(names(list))")
+            let docs = try #require(state.entries.values.first { $0.name == "docs" })
+            let sub = try #require(state.entries.values.first { $0.name == "sub" })
+            #expect(!list.outlineView(list.outlineView, isItemExpandable: docs), "docs has a triangle")
+            #expect(!list.outlineView(list.outlineView, isItemExpandable: sub), "sub has a triangle")
         }
 
         /// #251 B9. A click on a header sorts every level by that column and
@@ -182,7 +168,7 @@ extension AllCoreTests {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let state = try await openArchive(in: dir)
-            let list = makeList(.window, .tree, for: state)
+            let list = makeList(.window, for: state)
             #expect(names(list) == ["docs", "top.txt", "zeta.txt"])
 
             list.outlineView.sortDescriptors = [NSSortDescriptor(key: ArchiveSortOrder.name.rawValue, ascending: false)]
@@ -205,8 +191,8 @@ extension AllCoreTests {
             let state = try await openArchive(in: dir)
             let other = try await openArchive(in: dir.appendingPathComponent("other"))
             other.listDefaults = state.listDefaults
-            let list = makeList(.window, .tree, for: state)
-            let otherList = makeList(.window, .tree, for: other)
+            let list = makeList(.window, for: state)
+            let otherList = makeList(.window, for: other)
             #expect(names(list) == ["docs", "top.txt", "zeta.txt"])
 
             otherList.outlineView.sortDescriptors = [NSSortDescriptor(key: ArchiveSortOrder.name.rawValue, ascending: false)]
@@ -237,45 +223,10 @@ extension AllCoreTests {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let state = try await openArchive(in: dir)
-            let list = makeList(.window, .tree, for: state)
+            let list = makeList(.window, for: state)
             let docs = try #require(state.childItems?.first { $0.name == "docs" })
 
             #expect(!list.outlineView.isItemExpanded(docs))
-        }
-
-        /// #251 B18, B4. The window's Table layout lists one folder, without
-        /// triangles or indent, and the `..` row heads it when it is switched
-        /// on and there is a folder above.
-        @Test func theTableListsOneFolderWithTheParentRowOnTop() async throws {
-            let dir = try makeTempDir()
-            defer { try? FileManager.default.removeItem(at: dir) }
-            let state = try await openArchive(in: dir)
-            let list = makeList(.window, .table, for: state)
-
-            #expect(names(list) == ["docs", "top.txt", "zeta.txt"])
-            #expect(list.outlineView.indentationPerLevel == 0)
-            let docs = try #require(state.childItems?.first)
-            #expect(!list.outlineView.isExpandable(docs), "a folder has a triangle in the Table layout")
-
-            state.defaults.set(true, forKey: Keys.showParentRow)
-            try await enter("docs", in: state)
-            list.reload()
-            #expect(names(list) == ["..", "sub", "a.txt", "b.txt"])
-        }
-
-        /// #251 B4. A click on the `..` row selects no entry: there is nothing
-        /// in it to extract, preview or delete.
-        @Test func theParentRowSelectsNothing() async throws {
-            let dir = try makeTempDir()
-            defer { try? FileManager.default.removeItem(at: dir) }
-            let state = try await openArchive(in: dir)
-            state.defaults.set(true, forKey: Keys.showParentRow)
-            try await enter("docs", in: state)
-            let list = makeList(.window, .table, for: state)
-
-            list.outlineView.selectRowIndexes(IndexSet([0, 2]), byExtendingSelection: false)
-
-            #expect(state.selectedItems.map(\.name) == ["a.txt"])
         }
 
         /// #251 B3, #426. ⌘↑ goes up and selects the folder just left. 1.3.0
@@ -285,7 +236,7 @@ extension AllCoreTests {
             defer { try? FileManager.default.removeItem(at: dir) }
             let state = try await openArchive(in: dir)
             try await enter("docs", in: state)
-            let list = makeList(.window, .table, for: state)
+            let list = makeList(.window, for: state)
 
             list.goUp()
             list.reload()
@@ -302,7 +253,7 @@ extension AllCoreTests {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let state = try await openArchive(in: dir)
-            let list = makeList(.window, .tree, for: state)
+            let list = makeList(.window, for: state)
             let top = names(list)
             state.search("top")
             list.reload()
@@ -323,7 +274,7 @@ extension AllCoreTests {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let state = try await openArchive(in: dir)
-            let list = makeList(.window, .table, for: state)
+            let list = makeList(.window, for: state)
             #expect(list.outlineView.numberOfRows == 3)
 
             state.search("top")   // the state's list is one row long now
@@ -341,7 +292,7 @@ extension AllCoreTests {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let state = try await openArchive(in: dir)
-            let list = makeList(.window, .table, for: state)
+            let list = makeList(.window, for: state)
             let zeta = try #require(state.childItems?.first { $0.name == "zeta.txt" })
             state.select([zeta])
             list.reload()
@@ -354,16 +305,13 @@ extension AllCoreTests {
             #expect((list.outlineView.item(atRow: list.outlineView.selectedRow) as? ArchiveItem) === zeta)
         }
 
-        /// #251 B14, B4. In the window's Tree layout a folder opens in place on
-        /// its triangle: its rows follow it, one level in, and the window stays
-        /// in the folder it shows. The `..` row is the table's alone, whatever
-        /// the setting says.
+        /// #251 B14. A folder opens in place on its triangle: its rows follow
+        /// it, one level in, and the window stays in the folder it shows.
         @Test func aFolderOpensInPlaceInTheTree() async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let state = try await openArchive(in: dir)
-            state.defaults.set(true, forKey: Keys.showParentRow)
-            let list = makeList(.window, .tree, for: state)
+            let list = makeList(.window, for: state)
             let docs = try #require(state.childItems?.first { $0.name == "docs" })
             #expect(list.outlineView.isExpandable(docs))
 
@@ -409,7 +357,7 @@ extension AllCoreTests {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let state = try await openArchive(in: dir)
-            let list = makeList(.window, .tree, for: state)
+            let list = makeList(.window, for: state)
             let docs = try #require(state.childItems?.first { $0.name == "docs" })
             list.outlineView.expandItem(docs)
 
@@ -456,7 +404,7 @@ extension AllCoreTests {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let state = try await openArchive(in: dir)
-            let list = makeList(.window, .tree, for: state)
+            let list = makeList(.window, for: state)
             let docs = try #require(state.childItems?.first { $0.name == "docs" })
             let a = try #require(state.entries.values.first { $0.name == "a.txt" })
             let top = try #require(state.childItems?.first { $0.name == "top.txt" })
@@ -476,7 +424,7 @@ extension AllCoreTests {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let state = try await openArchive(in: dir)
-            let list = makeList(.window, .tree, for: state)
+            let list = makeList(.window, for: state)
             let top = try #require(state.childItems?.first { $0.name == "top.txt" })
 
             for column in list.outlineView.tableColumns {
@@ -500,7 +448,7 @@ extension AllCoreTests {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let state = try await openArchive(in: dir)
-            let list = makeList(.window, .tree, for: state)
+            let list = makeList(.window, for: state)
 
             // no row, or no cell, would take no drag either
             let rows = try #require(state.childItems.flatMap { $0.isEmpty ? nil : $0 }, "no rows to look at")
@@ -524,7 +472,7 @@ extension AllCoreTests {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let state = try await openArchive(in: dir)
-            let list = makeList(.window, .tree, for: state)
+            let list = makeList(.window, for: state)
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 400), styleMask: [.titled], backing: .buffered, defer: false)
             window.contentView = list.view
             list.view.layoutSubtreeIfNeeded()
@@ -567,7 +515,7 @@ extension AllCoreTests {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let state = try await openArchive(in: dir)
-            let list = makeList(.window, .tree, for: state)
+            let list = makeList(.window, for: state)
             let docs = try #require(state.childItems?.first { $0.name == "docs" })
             list.outlineView.expandItem(docs)
             let sub = try #require(state.entries.values.first { $0.name == "sub" })
@@ -597,7 +545,7 @@ extension AllCoreTests {
             state.listDefaults = UserDefaults(suiteName: "ArchiveOutlineTests-\(UUID().uuidString)")!
             state.open(url: outer)
             try await state.openTask?.value
-            let list = makeList(.window, .tree, for: state)
+            let list = makeList(.window, for: state)
             let inner = try #require(state.childItems?.first { $0.name == "inner.zip" })
             list.outlineView.expandItem(inner)
             #expect(try await eventually { list.outlineView.isItemExpanded(inner) }, "the archive inside didn't open")
@@ -617,7 +565,7 @@ extension AllCoreTests {
             defer { try? FileManager.default.removeItem(at: dir) }
             let state = try await openArchive(in: dir)
             try await enter("docs", in: state)   // a window would now show docs
-            let list = makeList(.preview, .tree, for: state)
+            let list = makeList(.preview, for: state)
 
             #expect(names(list) == ["docs", "top.txt", "zeta.txt"], "the preview does not start at the top")
             let docs = try #require(list.outlineView.item(atRow: 0) as? ArchiveItem)
@@ -670,7 +618,7 @@ extension AllCoreTests {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let state = try await openArchive(in: dir)
-            let list = makeList(.window, .tree, for: state)
+            let list = makeList(.window, for: state)
             let docs = try #require(state.childItems?.first { $0.name == "docs" })
             list.outlineView.expandItem(docs)
             let sub = try #require(state.displayedChildren(of: docs).first { $0.name == "sub" })
@@ -705,7 +653,7 @@ extension AllCoreTests {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
             state.open(url: outer)
             try await state.openTask?.value
-            let list = makeList(.window, .tree, for: state)
+            let list = makeList(.window, for: state)
             let rar = try #require(state.childItems?.first { $0.name == "inner.rar" })
             let readme = try #require(state.childItems?.first { $0.name == "readme.txt" })
             let (_, file) = try drag("dropped.txt", in: dir)
@@ -736,7 +684,7 @@ extension AllCoreTests {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
             state.open(url: outer)
             try await state.openTask?.value
-            let list = makeList(.window, .tree, for: state)
+            let list = makeList(.window, for: state)
             let inner = try #require(state.childItems?.first { $0.name == "inner.zip" })
             let (_, file) = try drag("dropped.txt", in: dir)
 
@@ -769,7 +717,7 @@ extension AllCoreTests {
             let (state, locked) = try await openLockedInside(in: dir)
             let answers = Answers(["password"])
             state.passwordProvider = { _ in await answers.next() }
-            let list = makeList(.window, .tree, for: state)
+            let list = makeList(.window, for: state)
 
             try await state.openInPlace(item: locked, askingForPassword: false)
 
@@ -790,7 +738,7 @@ extension AllCoreTests {
             defer { try? FileManager.default.removeItem(at: dir) }
             let (state, locked) = try await openLockedInside(in: dir)
             try await state.openInPlace(item: locked, askingForPassword: false)
-            let list = makeList(.window, .tree, for: state)
+            let list = makeList(.window, for: state)
 
             let answers = Answers([nil, "password"])
             state.passwordProvider = { _ in await answers.next() }
@@ -818,7 +766,7 @@ extension AllCoreTests {
             let (state, locked) = try await openLockedInside(in: dir)
             let answers = Answers(["password"])
             state.passwordProvider = { _ in await answers.next() }
-            let list = makeList(.window, .tree, for: state)
+            let list = makeList(.window, for: state)
             let (_, file) = try drag("dropped.txt", in: dir)
 
             hover(list, file, over: locked)
@@ -869,7 +817,7 @@ extension AllCoreTests {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let state = try await openArchive(in: dir)
-            let list = makeList(.window, .tree, for: state)
+            let list = makeList(.window, for: state)
             let rows = list.outlineView.numberOfRows
             let (_, file) = try drag("dragged.txt", in: dir)
             let added = dir.appendingPathComponent("added.txt")
@@ -892,7 +840,7 @@ extension AllCoreTests {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let state = try await openArchive(in: dir)
-            let list = makeList(.window, .tree, for: state)
+            let list = makeList(.window, for: state)
             var phases: [ArchiveFileDrag] = []
             list.onFileDrag = { phases.append($0) }
             let (_, file) = try drag("dragged.txt", in: dir)
@@ -905,186 +853,96 @@ extension AllCoreTests {
             #expect(phases.last == .ended, "the window was not told: \(phases)")
         }
 
-        /// Puts the pointer of `drag` on the row of `item`.
-        private func point(_ drag: FileDrag, at item: ArchiveItem, in list: ArchiveOutlineController) {
-            let outline = list.outlineView
-            let rect = outline.rect(ofRow: outline.row(forItem: item))
-            drag.location = outline.convert(NSPoint(x: rect.midX, y: rect.midY), to: nil)
-        }
-
-        /// #251 G2. In the table, a folder a drag rests on springs open after
-        /// the spring-loading delay, as in Finder, and the table goes into it;
-        /// moving to another row starts the wait over. A drag that ends over
-        /// the window without a drop goes back where it came; a drop stays.
-        @Test func inTheTableAFolderADragRestsOnSpringsOpen() async throws {
+        /// #251 G2. AppKit shows where the file goes, as BetterZip and Finder's
+        /// list show it: a folder's row lights up, and between rows a line
+        /// marks the place in the folder it goes into. Over a file row the
+        /// line moves to that file's place in its folder, where the file goes.
+        @Test func theLineShowsTheFolderTheFileGoesInto() async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let state = try await openArchive(in: dir)
-            let list = makeList(.window, .table, for: state)
+            let list = makeList(.window, for: state)
             let docs = try #require(state.childItems?.first { $0.name == "docs" })
+            list.outlineView.expandItem(docs)
+            let b = try #require(state.displayedChildren(of: docs).first { $0.name == "b.txt" })
             let top = try #require(state.childItems?.first { $0.name == "top.txt" })
-            let (_, file) = try drag("dropped.txt", in: dir)
+            let onRow = NSOutlineViewDropOnItemIndex
 
-            hover(list, file, over: nil)
-            point(file, at: docs, in: list)
-            list.dragUpdated(file, now: 0)
-            point(file, at: top, in: list)
-            list.dragUpdated(file, now: 100)
-            point(file, at: docs, in: list)
-            list.dragUpdated(file, now: 200)
-            list.dragUpdated(file, now: 200)
-            try await Task.sleep(for: .milliseconds(100))
-            #expect(state.selectedItem !== docs, "sprang open without waiting on the row")
-            list.dragUpdated(file, now: 300)
-            #expect(try await eventually { state.selectedItem === docs && names(list).contains("a.txt") }, "\(names(list))")
-            // NSOutlineView refuses the drop once its rows changed under the drag
-            #expect(list.operationAfterSpring == .copy, "the drop right after the spring is refused")
-
-            list.outlineView.draggingEnded(file)
-            #expect(try await eventually { state.selectedItem === state.root && names(list).contains("docs") },
-                    "the table stayed where the drag went: \(names(list))")
-
-            let (_, kept) = try drag("kept.txt", in: dir)
-            hover(list, kept, over: nil)
-            point(kept, at: docs, in: list)
-            list.dragUpdated(kept, now: 400)
-            list.dragUpdated(kept, now: 500)
-            #expect(try await eventually { state.selectedItem === docs })
-            #expect(list.dropAfterSpring(kept), "a drop right after the spring went nowhere")
-            list.outlineView.draggingEnded(kept)
-            #expect(try await eventually { names(list).contains("kept.txt") }, "not added to docs: \(names(list))")
-            #expect(state.selectedItem === docs, "a drop went back where the drag came")
+            let onFolder = list.dropPosition(on: docs, at: onRow)
+            #expect(onFolder.item === docs && onFolder.index == onRow, "a folder's row doesn't light up")
+            let between = list.dropPosition(on: docs, at: 1)
+            #expect(between.item === docs && between.index == 1, "AppKit's line was moved")
+            let onFile = list.dropPosition(on: b, at: onRow)
+            #expect(onFile.item === docs && onFile.index == 2, "no line at b.txt's place in docs: \(onFile)")
+            let onTopFile = list.dropPosition(on: top, at: onRow)
+            #expect(onTopFile.item == nil && onTopFile.index == 1, "no line at top.txt's place: \(onTopFile)")
         }
 
-        /// #251 G2. In the table, the `..` row a drag rests on goes up.
-        @Test func inTheTableTheParentRowADragRestsOnGoesUp() async throws {
+        /// #251 G2. A file dropped between rows goes into the folder whose rows
+        /// the line runs between; at the top level, into the folder shown.
+        @Test func aDropBetweenRowsGoesIntoTheFolderOfTheLine() async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let state = try await openArchive(in: dir)
-            state.defaults.set(true, forKey: Keys.showParentRow)
-            try await enter("docs", in: state)
-            let list = makeList(.window, .table, for: state)
-            let parent = try #require(list.outlineView.item(atRow: 0) as? ArchiveItem)
-            let (_, file) = try drag("dropped.txt", in: dir)
-
-            hover(list, file, over: nil)
-            point(file, at: parent, in: list)
-            list.dragUpdated(file, now: 0)
-            list.dragUpdated(file, now: 100)
-
-            #expect(try await eventually { state.selectedItem === state.root }, "not gone up")
-            // docs comes under the resting pointer: it waits for the pointer to move
-            list.dragUpdated(file, now: 200)
-            list.dragUpdated(file, now: 300)
-            try await Task.sleep(for: .milliseconds(100))
-            #expect(state.selectedItem === state.root, "what came under the resting pointer sprang")
-            file.location.y += 1
-            list.dragUpdated(file, now: 400)
-            list.dragUpdated(file, now: 500)
-            #expect(try await eventually { state.selectedItem?.name == "docs" }, "moved on it, docs didn't spring")
-        }
-
-        /// #251 G2. Nothing springs in the tree, where rows open in place, nor
-        /// what can't take the file.
-        @Test func onlyTheTableSpringsAndOnlyWhatTakesTheFile() async throws {
-            let dir = try makeTempDir()
-            defer { try? FileManager.default.removeItem(at: dir) }
-            let state = try await openArchive(in: dir)
+            let list = makeList(.window, for: state)
             let docs = try #require(state.childItems?.first { $0.name == "docs" })
-            let tree = makeList(.window, .tree, for: state)
-            let (_, file) = try drag("dropped.txt", in: dir)
-            hover(tree, file, over: nil)
-            point(file, at: docs, in: tree)
-            tree.dragUpdated(file, now: 0)
-            tree.dragUpdated(file, now: 100)
-            try await Task.sleep(for: .milliseconds(100))
-            #expect(state.selectedItem === state.root || state.selectedItem == nil, "the tree sprang")
+            list.outlineView.expandItem(docs)
+            let (_, inDocs) = try drag("inDocs.txt", in: dir)
+            let (_, atTop) = try drag("atTop.txt", in: dir)
 
-            let outer = try copyOfFixture("nested", "rarInZip.zip", in: dir)
-            let rarState = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            rarState.open(url: outer)
-            try await rarState.openTask?.value
-            let table = makeList(.window, .table, for: rarState)
-            let rar = try #require(rarState.childItems?.first { $0.name == "inner.rar" })
-            let (_, other) = try drag("other.txt", in: dir)
-            hover(table, other, over: nil)
-            point(other, at: rar, in: table)
-            table.dragUpdated(other, now: 0)
-            table.dragUpdated(other, now: 100)
-            try await Task.sleep(for: .milliseconds(100))
-            #expect(rarState.selectedItem !== rar, "a rar sprang open")
+            #expect(list.outlineView(list.outlineView, validateDrop: inDocs, proposedItem: docs, proposedChildIndex: 1) == .copy)
+            #expect(state.dropHint == .addInto(["docs"]), "the status bar did not say where")
+            #expect(list.outlineView(list.outlineView, acceptDrop: inDocs, item: docs, childIndex: 1))
+            #expect(list.outlineView(list.outlineView, validateDrop: atTop, proposedItem: nil, proposedChildIndex: 2) == .copy)
+            #expect(state.dropHint == .addInto([]))
+            #expect(list.outlineView(list.outlineView, acceptDrop: atTop, item: nil, childIndex: 2))
+
+            #expect(try await eventually {
+                state.displayedChildren(of: docs).contains { $0.name == "inDocs.txt" } &&
+                    (state.childItems ?? []).contains { $0.name == "atTop.txt" }
+            }, "dropped elsewhere: \(state.entries.values.map(\.name).sorted())")
         }
 
-        /// #251 G2. A drag that ends right after a spring takes the window back
-        /// where it found it, and the status bar says nothing of a drop. The
-        /// spring was left for later and came after the end: the window stayed
-        /// where it had sprung, with a hint for a drag long gone.
-        @Test func aDragThatEndsRightAfterASpringGoesBack() async throws {
+        /// #251 G2. What a drag opened closes again when the drag leaves the
+        /// list or ends without a drop, and stays open after a drop, as in
+        /// BetterZip (user, 2026-11-30): AppKit's own rule for the rows its
+        /// hover opens. The list keeps to it for an archive inside whose
+        /// unpacking outlasted AppKit's hover, which it opens itself.
+        @Test func whatADragOpenedClosesWhenItLeavesAndStaysAfterADrop() async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
-            let state = try await openArchive(in: dir)
-            let list = makeList(.window, .table, for: state)
-            let docs = try #require(state.childItems?.first { $0.name == "docs" })
+            let source = dir.appendingPathComponent("source")
+            try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+            try Data("inside".utf8).write(to: source.appendingPathComponent("inside.txt"))
+            try run("/usr/bin/zip", ["left.zip", "inside.txt"], cwd: source)
+            try run("/usr/bin/zip", ["kept.zip", "inside.txt"], cwd: source)
+            let outer = dir.appendingPathComponent("outer.zip")
+            try run("/usr/bin/zip", [outer.path, "left.zip", "kept.zip"], cwd: source)
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            state.open(url: outer)
+            try await state.openTask?.value
+            let list = makeList(.window, for: state)
+            let left = try #require(state.childItems?.first { $0.name == "left.zip" })
+            let kept = try #require(state.childItems?.first { $0.name == "kept.zip" })
+
+            #expect(list.outlineView.shouldCollapseAutoExpandedItems(forDeposited: false), "AppKit's rows stay open after the drag left")
+            #expect(!list.outlineView.shouldCollapseAutoExpandedItems(forDeposited: true), "AppKit's rows close after a drop")
+
+            // AppKit's hover comes before the unpacking is done
             let (_, file) = try drag("dropped.txt", in: dir)
+            hover(list, file, over: left)
+            #expect(!list.outlineView(list.outlineView, shouldExpandItem: left))
+            #expect(try await eventually { list.outlineView.isItemExpanded(left) }, "not opened once unpacked")
+            list.outlineView.draggingExited(file)
+            #expect(!list.outlineView.isItemExpanded(left), "still open after the drag left")
 
-            hover(list, file, over: nil)
-            point(file, at: docs, in: list)
-            list.dragUpdated(file, now: 0)
-            list.dragUpdated(file, now: 100)
-            list.outlineView.draggingEnded(file)
-            // whatever was left for later
-            for _ in 0..<20 { await Task.yield() }
-
-            #expect(state.selectedItem === state.root, "the window stayed where the drag had sprung it")
-            #expect(state.dropHint == nil, "a hint after the drag: \(String(describing: state.dropHint))")
-            #expect(!list.dropsInShownFolder)
-        }
-
-        /// #251 G2. A row springs open as the system's spring-loading settings
-        /// say: after their delay, and not at all when it is off. A test could
-        /// not say: the settings were always this Mac's.
-        @Test func theSpringWaitsAsTheSettingsSay() {
-            let row = NSObject()
-            let settings = UserDefaults(suiteName: "ArchiveOutlineTests-\(UUID().uuidString)")!
-            settings.set(false, forKey: "com.apple.springing.enabled")
-            var off = SpringWait()
-            _ = off.update(on: row, at: .zero, now: 0, settings: settings)
-            let sprangOff = off.update(on: row, at: .zero, now: 100, settings: settings)
-            #expect(!sprangOff, "sprang with spring-loading off")
-
-            settings.set(true, forKey: "com.apple.springing.enabled")
-            settings.set(2.0, forKey: "com.apple.springing.delay")
-            var slow = SpringWait()
-            _ = slow.update(on: row, at: .zero, now: 0, settings: settings)
-            let early = slow.update(on: row, at: .zero, now: 1, settings: settings)
-            #expect(!early, "sprang before the delay")
-            let late = slow.update(on: row, at: .zero, now: 2, settings: settings)
-            #expect(late, "didn't spring after the delay")
-        }
-
-        /// #251 G2. A drag that rested on the `..` row went up. Ended without
-        /// a drop, also over the card above the list, the window goes back to
-        /// the folder it showed. Dropped into the archive, it stays where the
-        /// file went.
-        @Test func aDragThatWentUpGoesBackWithoutADrop() async throws {
-            let dir = try makeTempDir()
-            defer { try? FileManager.default.removeItem(at: dir) }
-            let state = try await openArchive(in: dir)
-            try await enter("docs", in: state)
-            let docs = state.selectedItem
-
-            // over the card above the list, cancelled there
-            state.spring(into: nil)
-            #expect(state.selectedItem === state.root, "the spring didn't go up")
-            state.endDrag(dropped: false)
-            #expect(state.selectedItem === docs, "the window stayed above the folder")
-
-            state.spring(into: nil)
-            state.endDrag(dropped: true)
-            #expect(state.selectedItem === state.root, "a drop went back where the drag came")
-            // the end the card or the list tells after the drop
-            state.endDrag(dropped: false)
-            #expect(state.selectedItem === state.root, "the end after the drop went back")
+            let (_, dropped) = try drag("kept.txt", in: dir)
+            hover(list, dropped, over: kept)
+            #expect(!list.outlineView(list.outlineView, shouldExpandItem: kept))
+            #expect(try await eventually { list.outlineView.isItemExpanded(kept) }, "not opened once unpacked")
+            #expect(drop(list, dropped, on: kept))
+            #expect(list.outlineView.isItemExpanded(kept), "closed after the drop")
+            #expect(try await eventually { state.displayedChildren(of: kept).contains { $0.name == "kept.txt" } })
         }
 
         /// #251 G2. A drag that moves on before an archive inside is unpacked
@@ -1112,58 +970,6 @@ extension AllCoreTests {
             #expect(inner.children == nil, "opened after the drag moved on")
         }
 
-        /// #251 G2. After the drop, the rows the drag opened stay open where
-        /// the file went in; the others close. A drag that strays out of the
-        /// window and comes back finds them open (user, 2026-11-24); one that
-        /// ends over the list without a drop closes them.
-        @Test func afterADropOnlyTheRowsGoneIntoStayOpen() async throws {
-            let dir = try makeTempDir()
-            defer { try? FileManager.default.removeItem(at: dir) }
-            let state = try await openArchive(in: dir)
-            let list = makeList(.window, .tree, for: state)
-            let docs = try #require(state.childItems?.first { $0.name == "docs" })
-            let (_, file) = try drag("dropped.txt", in: dir)
-
-            hover(list, file, over: docs)
-            list.outlineView.expandItem(docs)
-            let sub = try #require(state.displayedChildren(of: docs).first { $0.name == "sub" })
-            list.outlineView.expandItem(sub)
-            #expect(drop(list, file, on: docs))
-
-            #expect(list.outlineView.isItemExpanded(docs), "the folder the file went into closed")
-            #expect(!list.outlineView.isItemExpanded(sub), "a folder the drag only passed stayed open")
-
-            list.outlineView.collapseItem(docs)
-            let (_, again) = try drag("again.txt", in: dir)
-            hover(list, again, over: docs)
-            list.outlineView.expandItem(docs)
-            list.outlineView.draggingExited(again)
-            #expect(list.outlineView.isItemExpanded(docs), "a drag that strayed out closed what it opened")
-            hover(list, again, over: docs)
-            list.outlineView.draggingEnded(again)
-            #expect(!list.outlineView.isItemExpanded(docs), "a drag that ended without a drop kept what it opened")
-        }
-
-        /// #251 G2. What a drag opened and left open, ending elsewhere, stays
-        /// open: the next drag doesn't close it.
-        @Test func whatAnEarlierDragLeftOpenStaysOpen() async throws {
-            let dir = try makeTempDir()
-            defer { try? FileManager.default.removeItem(at: dir) }
-            let state = try await openArchive(in: dir)
-            let list = makeList(.window, .tree, for: state)
-            let docs = try #require(state.childItems?.first { $0.name == "docs" })
-            let (_, first) = try drag("first.txt", in: dir)
-            let (_, second) = try drag("second.txt", in: dir)
-
-            hover(list, first, over: docs)
-            list.outlineView.expandItem(docs)
-            list.outlineView.draggingExited(first)
-            hover(list, second, over: nil)
-            list.outlineView.draggingEnded(second)
-
-            #expect(list.outlineView.isItemExpanded(docs), "the next drag closed what an earlier one opened")
-        }
-
         /// #251 G2. An archive inside under a drag is unpacked while the drag
         /// rests on it, without a spinner, so that the hover opens it as it
         /// opens a folder: ready when AppKit's own hover expand asks.
@@ -1179,7 +985,7 @@ extension AllCoreTests {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
             state.open(url: outer)
             try await state.openTask?.value
-            let list = makeList(.window, .tree, for: state)
+            let list = makeList(.window, for: state)
             let inner = try #require(state.childItems?.first { $0.name == "inner.zip" })
             let column = try #require(list.outlineView.tableColumn(withIdentifier: ArchiveViewerColumn.name.identifier))
             let (_, file) = try drag("dropped.txt", in: dir)
@@ -1200,12 +1006,12 @@ extension AllCoreTests {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let zip = try await openArchive(in: dir)
-            let zipList = makeList(.window, .tree, for: zip)
+            let zipList = makeList(.window, for: zip)
             let rar = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
             rar.open(url: try copyOfFixture("defaultArchives", "defaultArchive.rar", in: dir))
             try await rar.openTask?.value
-            let rarList = makeList(.window, .tree, for: rar)
-            let preview = makeList(.preview, .tree, for: zip)
+            let rarList = makeList(.window, for: rar)
+            let preview = makeList(.preview, for: zip)
 
             #expect(try await eventually { zipList.outlineView.registeredDraggedTypes.contains(.fileURL) })
             #expect(rarList.outlineView.registeredDraggedTypes.isEmpty)

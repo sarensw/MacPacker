@@ -140,7 +140,7 @@ extension AllCoreTests {
                 Keys.defaultOrderColumnAscending: false,
                 Keys.showColumnPosixPermissions: true,
                 Keys.showColumnModificationDate: true,
-                Keys.showParentRow: true,
+                Keys.excludeMacData: true,
             ]
 
             Keys.moveListSettingsToSharedDefaults(from: legacy, to: shared)
@@ -148,7 +148,7 @@ extension AllCoreTests {
             #expect(Keys.sortOrder(in: shared) == (.uncompressedSize, false))
             #expect(Keys.showsColumn(Keys.showColumnPosixPermissions, in: shared))
             #expect(!Keys.showsColumn(Keys.showColumnModificationDate, in: shared), "the app group's own choice was replaced")
-            #expect(shared.object(forKey: Keys.showParentRow) == nil, "a setting of the window alone moved")
+            #expect(shared.object(forKey: Keys.excludeMacData) == nil, "a setting of the window alone moved")
         }
 
         /// #251 B10, B9. A launch argument pins a setting for one launch, and
