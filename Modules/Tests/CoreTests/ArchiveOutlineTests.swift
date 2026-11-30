@@ -557,6 +557,103 @@ extension AllCoreTests {
             #expect(names(list) == ["added.txt", "inner.zip", "docs", "a.txt", "top.txt"], "\(names(list))")
         }
 
+        /// docs/ selected at the top, 30 files and inner.zip below it, in a
+        /// window too small for them, scrolled to the bottom.
+        private func scrolledAwayFromTheSelection(in dir: URL) async throws -> (ArchiveState, ArchiveOutlineController, NSWindow) {
+            let source = dir.appendingPathComponent("source")
+            try FileManager.default.createDirectory(at: source.appendingPathComponent("docs"), withIntermediateDirectories: true)
+            try Data("a".utf8).write(to: source.appendingPathComponent("docs/a.txt"))
+            for number in 1...30 {
+                try Data("f".utf8).write(to: source.appendingPathComponent(String(format: "f%02d.txt", number)))
+            }
+            try run("/usr/bin/zip", ["inner.zip", "f01.txt"], cwd: source)
+            let outer = dir.appendingPathComponent("outer.zip")
+            try run("/usr/bin/zip", ["-r", outer.path, "."], cwd: source)
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            state.listDefaults = UserDefaults(suiteName: "ArchiveOutlineTests-\(UUID().uuidString)")!
+            state.open(url: outer)
+            try await state.openTask?.value
+            let list = makeList(.window, for: state)
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 200), styleMask: [.titled], backing: .buffered, defer: false)
+            window.contentView = list.view
+            list.view.layoutSubtreeIfNeeded()
+            let outline = list.outlineView
+            let docs = try #require(state.childItems?.first { $0.name == "docs" })
+            outline.selectRowIndexes(IndexSet(integer: outline.row(forItem: docs)), byExtendingSelection: false)
+            // what the list was told so far is done, as long before a click
+            await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } }
+            outline.scrollRowToVisible(outline.numberOfRows - 1)
+            #expect(outline.visibleRect.minY > 0)
+            return (state, list, window)
+        }
+
+        /// #251. Opening an archive inside by its triangle leaves the list
+        /// where it was scrolled, as Finder does: it jumped back to the row
+        /// selected at the top.
+        @Test func openingAnArchiveInsideKeepsTheListWhereItIs() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let (state, list, window) = try await scrolledAwayFromTheSelection(in: dir)
+            let outline = list.outlineView
+            let scrolled = outline.visibleRect.minY
+            let inner = try #require(state.childItems?.first { $0.name == "inner.zip" })
+
+            outline.expandItem(inner)
+
+            #expect(try await eventually { outline.isItemExpanded(inner) && !state.isReloadNeeded }, "the archive inside didn't open")
+            #expect(outline.visibleRect.minY == scrolled, "the list jumped to the selected row")
+            #expect(state.selectedItems.map(\.name) == ["docs"])
+            withExtendedLifetime(window) {}
+        }
+
+        /// #251. A save reads every entry anew and puts the selection back on
+        /// the new ones: the same selection, and the list stays where it is.
+        @Test func aSaveKeepsTheListWhereItIs() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let (state, list, window) = try await scrolledAwayFromTheSelection(in: dir)
+            let scrolled = list.outlineView.visibleRect.minY
+
+            try await addAndSave(state, in: dir)
+
+            #expect(try await eventually { !state.isReloadNeeded })
+            #expect(list.outlineView.visibleRect.minY == scrolled, "the list jumped to the selected row")
+            #expect(state.selectedItems.map(\.name) == ["docs"])
+            withExtendedLifetime(window) {}
+        }
+
+        /// #426. ⌘↑ brings the folder just left into view, far down the level
+        /// above: a new selection, not one a reload puts back.
+        @Test func goingUpBringsTheFolderJustLeftIntoView() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let source = dir.appendingPathComponent("source")
+            for number in 1...30 {
+                let folder = source.appendingPathComponent(String(format: "d%02d", number))
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try Data("a".utf8).write(to: folder.appendingPathComponent("a.txt"))
+            }
+            let archive = dir.appendingPathComponent("folders.zip")
+            try run("/usr/bin/zip", ["-r", archive.path, "."], cwd: source)
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            state.listDefaults = UserDefaults(suiteName: "ArchiveOutlineTests-\(UUID().uuidString)")!
+            state.open(url: archive)
+            try await state.openTask?.value
+            try await enter("d30", in: state)
+            let list = makeList(.window, for: state)
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 200), styleMask: [.titled], backing: .buffered, defer: false)
+            window.contentView = list.view
+            list.view.layoutSubtreeIfNeeded()
+            let outline = list.outlineView
+
+            list.goUp()
+
+            #expect(try await eventually { !state.isReloadNeeded && outline.selectedRow >= 0 })
+            #expect(state.selectedItems.map(\.name) == ["d30"])
+            #expect(outline.visibleRect.intersects(outline.rect(ofRow: outline.selectedRow)), "the folder just left is out of sight")
+            withExtendedLifetime(window) {}
+        }
+
         /// #251 H1. The preview lists the whole archive as a tree from its top,
         /// and may only look: no double click into folders, nothing to drag
         /// out, no key that deletes.

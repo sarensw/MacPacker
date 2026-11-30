@@ -88,6 +88,9 @@ public final class ArchiveOutlineController: NSViewController {
     private var subscriptions: Set<AnyCancellable> = []
     /// Set while the list itself puts the state's selection on its rows.
     private var applyingSelection = false
+    /// The state's selection the rows last showed, to tell a new one from the
+    /// same one put back after a reload.
+    private var shownSelection: [ObjectIdentifier] = []
     /// The folders open when a search began, to open again when it ends.
     private var openBeforeSearch: [ArchiveItem]?
     /// Told when a file dragged over the list comes in, leaves, or the drag is
@@ -114,8 +117,10 @@ public final class ArchiveOutlineController: NSViewController {
     private var hoverLoad: (item: ArchiveItem, cancel: ExtractionCancelFlag)?
 
     /// The folders open when a save began, by name, to open again once the
-    /// archive has been read anew; and the rereads already done.
+    /// archive has been read anew, and where the list was scrolled: read
+    /// anew, it is empty for a moment. And the rereads already done.
     private var openAtSave: [[String]] = []
+    private var scrolledAtSave = NSPoint.zero
     private var seenRereads = 0
     private var dragOut: ArchiveDragOut?
 
@@ -283,6 +288,7 @@ public final class ArchiveOutlineController: NSViewController {
             }
         }
         applySelection()
+        if reread { outlineView.scroll(scrolledAtSave) }
     }
 
     /// The folders and archives inside that are open, outer ones first.
@@ -358,24 +364,29 @@ public final class ArchiveOutlineController: NSViewController {
                 MainActor.assumeIsolated {
                     guard let self, let state = self.state else { return }
                     self.openAtSave = self.openItems().compactMap(state.namesFromTop(of:))
+                    self.scrolledAtSave = self.outlineView.visibleRect.origin
                 }
             }
             .store(in: &subscriptions)
     }
 
-    /// Puts the state's selection on the rows that show it, and brings the
-    /// first one into view: ⌘↑ selects the folder just left (#426).
+    /// Puts the state's selection on the rows that show it. A new one comes
+    /// into view, as the folder ⌘↑ just left (#426); the same one put back
+    /// after a reload leaves the list where it was scrolled, as in Finder.
     private func applySelection() {
         guard let state, isViewLoaded else { return }
         let rows = IndexSet(state.selectedItems.compactMap { item -> Int? in
             let row = outlineView.row(forItem: item)
             return row >= 0 ? row : nil
         })
+        let selection = state.selectedItems.map(ObjectIdentifier.init)
+        let isNew = selection != shownSelection
+        shownSelection = selection
         guard rows != outlineView.selectedRowIndexes else { return }
         applyingSelection = true
         outlineView.selectRowIndexes(rows, byExtendingSelection: false)
         applyingSelection = false
-        if let first = rows.first { outlineView.scrollRowToVisible(first) }
+        if isNew, let first = rows.first { outlineView.scrollRowToVisible(first) }
     }
 
     /// The entries of the selected rows.
