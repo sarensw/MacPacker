@@ -110,6 +110,13 @@ extension AllCoreTests {
             #expect(EntryText.permissions(0o120777) == "lrwxrwxrwx")
         }
 
+        /// The engines hand an entry's permission bits alone, without its
+        /// type: they read as a file's, not as `?rw-r--r--`.
+        @Test func permissionsWithoutATypeReadAsAFiles() {
+            #expect(EntryText.permissions(0o644) == "-rw-r--r--")
+            #expect(EntryText.permissions(0o4755) == "-rwsr-xr-x")
+        }
+
         /// #251 B11. Today and yesterday by name, by the calendar day, as Finder
         /// writes them. An entry from earlier today read "3 hours ago", one from
         /// yesterday "1 day ago", and one from just before midnight "10 minutes

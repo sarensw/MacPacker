@@ -53,10 +53,12 @@ public enum EntryText {
     }
 
     /// As `ls -l` writes them, `-rw-r--r--`, setuid, setgid and sticky bits
-    /// included: libc's `strmode`, which `ls` uses.
+    /// included: libc's `strmode`, which `ls` uses. The engines mostly hand
+    /// the permission bits alone; without a type, they read as a file's.
     public static func permissions(_ mode: Int) -> String {
+        let typed = mode & Int(S_IFMT) == 0 ? mode | Int(S_IFREG) : mode
         var text = [CChar](repeating: 0, count: 12)
-        strmode(Int32(truncatingIfNeeded: mode), &text)
+        strmode(Int32(truncatingIfNeeded: typed), &text)
         // the eleventh character is the one `ls` puts its `@` or `+` in
         return String(decoding: text.prefix(10).map(UInt8.init(bitPattern:)), as: UTF8.self)
     }
