@@ -1899,6 +1899,11 @@ extension ArchiveState {
                     editableNested.remove(archiveItem.id)
                     throw CancellationError()
                 }
+                // A tar.gz lists the tar it unpacks to, and its entries come out
+                // of that tar, as for the archive the window opened
+                if let listed = loaderResult.root.url {
+                    archiveItem.set(url: listed, typeId: loaderResult.type.id)
+                }
                 self.entries.merge(loadedEntries) { (current, _) in current }
                 
                 loadChildren()

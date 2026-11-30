@@ -351,6 +351,34 @@ extension AllCoreTests {
             #expect(state.selectedItems.map(\.name) == ["top.txt"], "the selection is gone")
         }
 
+        /// A file in a tar.gz inside the archive comes out for Quick Look. Its
+        /// entries are the tar's, but were asked of the .tar.gz, which holds
+        /// one entry: "Failed to read entry", and Space did nothing.
+        @Test func aFileInATarGzInsideComesOut() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let source = dir.appendingPathComponent("source")
+            try FileManager.default.createDirectory(at: source.appendingPathComponent("photos"), withIntermediateDirectories: true)
+            try Data("p1".utf8).write(to: source.appendingPathComponent("photos/p1.txt"))
+            try run("/usr/bin/tar", ["czf", "inner.tar.gz", "photos"], cwd: source)
+            let outer = dir.appendingPathComponent("outer.zip")
+            try run("/usr/bin/zip", [outer.path, "inner.tar.gz"], cwd: source)
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            state.open(url: outer)
+            try await state.openTask?.value
+            let inner = try #require(state.childItems?.first { $0.name == "inner.tar.gz" })
+            try await state.openInPlace(item: inner)
+            let photos = try #require(state.displayedChildren(of: inner).first { $0.name == "photos" })
+            let file = try #require(state.displayedChildren(of: photos).first { $0.name == "p1.txt" })
+
+            state.select([file])
+            state.updateSelectedItemForQuickLook()
+
+            #expect(try await eventually { state.previewItemUrl != nil || state.error != nil })
+            let shown = try #require(state.previewItemUrl, "\(state.error ?? "")")
+            #expect(try String(contentsOf: shown, encoding: .utf8) == "p1")
+        }
+
         /// #251 D2. A search lists flat results; cleared, the tree is back with
         /// the folders that were open.
         @Test func clearingASearchOpensTheFoldersAgain() async throws {
