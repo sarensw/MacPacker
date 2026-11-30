@@ -440,7 +440,8 @@ public final class ArchiveOutlineController: NSViewController {
     /// An archive inside the archive gets a triangle before anything is known
     /// about what it holds; opening it unpacks it.
     private func isUnopenedArchive(_ item: ArchiveItem) -> Bool {
-        guard let state, item.type == .file, item.children == nil else { return false }
+        // added but not saved, it isn't in the archive to unpack it from (#450)
+        guard let state, item.type == .file, item.children == nil, item.index != nil else { return false }
         // Extension only: the entry is still inside the archive, no bytes to sniff
         return state.looksLikeArchive(url: URL(fileURLWithPath: item.name))
     }

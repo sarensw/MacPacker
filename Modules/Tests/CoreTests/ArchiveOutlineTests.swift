@@ -1079,6 +1079,27 @@ extension AllCoreTests {
             #expect(onTopFile.item == nil && onTopFile.index == 1, "no line at top.txt's place: \(onTopFile)")
         }
 
+        /// An archive added but not saved is a file like any other until it is:
+        /// no triangle, and a file dropped on it goes beside it. Read from the
+        /// archive, where it isn't yet, it opened to nothing, and a file
+        /// dropped on it was lost (#450 makes it open).
+        @Test func anArchiveAddedButNotSavedIsAFileUntilSaved() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let state = try await openArchive(in: dir)
+            let list = makeList(.window, for: state)
+            let photos = dir.appendingPathComponent("photos")
+            try FileManager.default.createDirectory(at: photos, withIntermediateDirectories: true)
+            try Data("p".utf8).write(to: photos.appendingPathComponent("p1.txt"))
+            try run("/usr/bin/zip", ["../photos.zip", "p1.txt"], cwd: photos)
+            #expect(await state.add(url: dir.appendingPathComponent("photos.zip")).value)
+            list.reload()
+            let added = try #require(state.childItems?.first { $0.name == "photos.zip" })
+
+            #expect(!list.outlineView.isExpandable(added), "a triangle that opens nothing")
+            #expect(list.dropPosition(on: added, at: NSOutlineViewDropOnItemIndex).item == nil, "a file dropped on it is lost")
+        }
+
         /// #251 G2. A file dropped between rows goes into the folder whose rows
         /// the line runs between; at the top level, into the folder shown.
         @Test func aDropBetweenRowsGoesIntoTheFolderOfTheLine() async throws {
