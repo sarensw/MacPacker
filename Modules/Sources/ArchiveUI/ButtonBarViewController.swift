@@ -30,7 +30,7 @@ final class ButtonBarViewController: NSViewController {
 
         let extractSelectedButton = PreviewButton()
         extractSelectedButton.image = NSImage(systemSymbolName: "square.and.arrow.down", accessibilityDescription: nil)!
-        extractSelectedButton.title = String(localized: "Extract selected", bundle: .module, comment: "Button in the tooblar that allows the user to extract the selected files.")
+        extractSelectedButton.title = String(localized: "commonExtractSelected", defaultValue: "Extract selected", bundle: .main)
         extractSelectedButton.imagePosition = .imageLeading
         extractSelectedButton.bezelStyle = .accessoryBar
         extractSelectedButton.isBordered = true
@@ -40,7 +40,7 @@ final class ButtonBarViewController: NSViewController {
         
         let extractAllButton = PreviewButton()
         extractAllButton.image = NSImage(systemSymbolName: "square.and.arrow.down", accessibilityDescription: nil)!
-        extractAllButton.title = String(localized: "Extract archive", bundle: .module, comment: "Button in the toolbar that allows the user to extract the full archive to a target directory.")
+        extractAllButton.title = String(localized: "commonExtractArchive", defaultValue: "Extract archive", bundle: .main)
         extractAllButton.imagePosition = .imageLeading
         extractAllButton.bezelStyle = .accessoryBar
         extractAllButton.isBordered = true

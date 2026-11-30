@@ -210,23 +210,17 @@ public final class ArchivePreviewViewController: NSViewController {
             "file": request.url.lastPathComponent,
             "attempt": "\(request.attempt)"
         ])
-        showLockedNotice()
+        showLockedNotice(name: request.url.lastPathComponent)
         // The notice is only on screen once the host shows the view, and it only
         // does that after `preparePreviewOfFile` returns.
         signalReady()
         return nil
     }
 
-    private func showLockedNotice() {
-        lockedLabel.stringValue = String(
-            localized: "This archive is password protected.",
-            bundle: .module,
-            comment: "Shown in the Quick Look preview when an archive needs a password to be read")
+    private func showLockedNotice(name: String) {
+        lockedLabel.stringValue = String(localized: "commonPasswordProtectedMessage", defaultValue: "“\(name)” is password protected.", bundle: .main)
             + "\n"
-            + String(
-                localized: "Open this archive in MacPacker to enter the password.",
-                bundle: .module,
-                comment: "Shown in the Quick Look preview below the notice that an archive is password protected")
+            + String(localized: "commonPasswordOpenInApp", defaultValue: "Open this archive in MacPacker to enter the password.", bundle: .main)
         showsLockedNotice = true
         lockedNotice.isHidden = false
         messageLabel.isHidden = true

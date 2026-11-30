@@ -370,8 +370,7 @@ let package = Package(
                 "Swift7zip"
             ],
             resources: [
-                .copy("Formats/Catalog.json"),
-                .process("Localizable.xcstrings")
+                .copy("Formats/Catalog.json")
             ]
         ),
         // Shared by the app and the Finder extension. Stays dependency-free on
@@ -388,9 +387,6 @@ let package = Package(
             dependencies: [
                 "Core",
                 .product(name: "tb", package: "TailBeatKit")
-            ],
-            resources: [
-                .process("Localizable.xcstrings")
             ]
         ),
         .target(

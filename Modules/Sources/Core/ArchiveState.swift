@@ -331,8 +331,10 @@ extension ArchiveState {
     /// extracted. That needs to be a failure with a message that says what to do.
     private func passwordCancelledOutcome() -> ExtractionJob.State {
         guard passwordProvider == nil else { return .cancelled }
-        let archiveName = name ?? String(localized: "The archive", bundle: .module, comment: "Fallback archive name in a password-required error")
-        return .failed(String(localized: "\(archiveName) is password protected. Open it in MacPacker to enter the password.", bundle: .module, comment: "Error shown when an encrypted archive cannot request a password"))
+        let openInApp = String(localized: "commonPasswordOpenInApp", defaultValue: "Open this archive in MacPacker to enter the password.", bundle: .main)
+        // an archive being extracted is open, and has its name; without one the second sentence says it
+        guard let name else { return .failed(openInApp) }
+        return .failed(String(localized: "commonPasswordProtectedMessage", defaultValue: "“\(name)” is password protected.", bundle: .main) + " " + openInApp)
     }
 
     private func makeFolderAccessResolver() -> ArchiveFolderAccessResolver {
@@ -645,7 +647,7 @@ extension ArchiveState {
                 case .processing(let progress, let activity):
                     switch activity {
                     case .buildingTree:
-                        updateStatusText(String(localized: "building tree...", bundle: .module, comment: "Archive operation status"))
+                        updateStatusText(String(localized: "archiveStatusLoading", defaultValue: "Loading", bundle: .main))
                     case .loadingEngine(_),
                          .engineLoaded(_, _),
                          .temporaryDirectoryCreated(_),
@@ -654,17 +656,17 @@ extension ArchiveState {
                          .splitFirstVolume(_),
                          .archiveURLLost(typeID: _),
                          .invalidArchiveType(typeID: _):
-                        updateStatusText(String(localized: "loading...", bundle: .module, comment: "Archive operation status"))
+                        updateStatusText(String(localized: "archiveStatusLoading", defaultValue: "Loading", bundle: .main))
                     }
                     if let progress {
                         self.progress = Int(progress)
                     }
                 case .done:
-                    updateStatusText(String(localized: "done", bundle: .module, comment: "Archive operation status"))
+                    updateStatusText(String(localized: "commonDone", defaultValue: "Done", bundle: .main))
                     self.progress = nil
                     log.debug("status: done")
                 case .error(let error):
-                    updateStatusText(String(localized: "error: \(error.localizedDescription)", bundle: .module, comment: "Archive operation status that includes an error description"))
+                    updateStatusText(error.localizedDescription)
                     self.progress = nil
                     log.error("engine status error", context: ["error": error.localizedDescription])
                 }
@@ -795,7 +797,7 @@ extension ArchiveState {
         isBusy = true
         addCancel = cancel
         updateStatus(.processing)
-        updateStatusText(String(localized: "loading...", bundle: .module, comment: "Archive operation status"))
+        updateStatusText(String(localized: "archiveStatusLoading", defaultValue: "Loading", bundle: .main))
         var scan: FileScan?
         var failure: String?
         do {
@@ -1259,7 +1261,7 @@ extension ArchiveState {
         isBusy = true
         progress = 0
         updateStatus(.processing)
-        updateStatusText(String(localized: "saving...", bundle: .module, comment: "Archive operation status"))
+        updateStatusText(String(localized: "archiveStatusSaving", defaultValue: "Saving", bundle: .main))
         log.notice("Saving archive", context: [
             "target": target.lastPathComponent,
             "changes": "\(diff.count)",
@@ -1419,7 +1421,7 @@ extension ArchiveState {
                 let statusTask = receiveStatusUpdates(from: stream)
                 defer { statusTask.cancel() }
                 
-                updateStatusText(String(localized: "loading...", bundle: .module, comment: "Archive operation status"))
+                updateStatusText(String(localized: "archiveStatusLoading", defaultValue: "Loading", bundle: .main))
                 let loaderResult = try await archiveLoader.loadEntries(url: url)
                 // why does root have itself as child here?
                 if let tempDirectory = loaderResult.tempDirectory {
@@ -1430,7 +1432,7 @@ extension ArchiveState {
                 guard generation == self.openGeneration else { return }
 
                 if loaderResult.error != nil {
-                    updateStatusText(String(localized: "failed to load", bundle: .module, comment: "Archive operation status"))
+                    updateStatusText(String(localized: "errorOpenArchive", defaultValue: "Could not open archive", bundle: .main))
                     self.error = loaderResult.error
                     log.error("Archive load reported an error", context: ["file": url.lastPathComponent, "error": loaderResult.error ?? "?"])
                 }
@@ -1472,7 +1474,7 @@ extension ArchiveState {
                     }
                 }
 
-                updateStatusText(String(localized: "building tree...", bundle: .module, comment: "Archive operation status"))
+                updateStatusText(String(localized: "archiveStatusLoading", defaultValue: "Loading", bundle: .main))
                 
                 try Task.checkCancellation()
                 
@@ -1598,7 +1600,7 @@ extension ArchiveState {
                 //                  Then set the item.
                 self.isBusy = true
                 self.error = nil
-                updateStatusText(String(localized: "extracting...", bundle: .module, comment: "Archive operation status"))
+                updateStatusText(String(localized: "commonExtracting", defaultValue: "Extracting", bundle: .main))
                 
                 try await openFile(item)
             } else {
@@ -1723,7 +1725,7 @@ extension ArchiveState {
         updateStatus(.processing)
         isBusy = true
         error = nil
-        updateStatusText(String(localized: "extracting...", bundle: .module, comment: "Archive operation status"))
+        updateStatusText(String(localized: "commonExtracting", defaultValue: "Extracting", bundle: .main))
         passwordWasWanted = false
         defer {
             inPlaceCancel = nil
@@ -1856,7 +1858,7 @@ extension ArchiveState {
                 let statusTask = receiveStatusUpdates(from: stream)
                 defer { statusTask.cancel() }
                 
-                updateStatusText(String(localized: "loading...", bundle: .module, comment: "Archive operation status"))
+                updateStatusText(String(localized: "archiveStatusLoading", defaultValue: "Loading", bundle: .main))
                 let loaderResult = try await archiveLoader.loadEntries(url: url)
                 // Stays with the engine that read it, like the archive around it.
                 // One of that archive's format keeps its pin: the pin is per
@@ -1877,13 +1879,13 @@ extension ArchiveState {
                 }
                 
                 if loaderResult.error != nil {
-                    updateStatusText(String(localized: "failed to load", bundle: .module, comment: "Archive operation status"))
+                    updateStatusText(String(localized: "errorOpenArchive", defaultValue: "Could not open archive", bundle: .main))
                     // no alert for the password a drag could not ask for: the row says it
                     if asking || !passwordWasWanted { self.error = loaderResult.error }
                 }
                 if navigating { self.selectedItem = archiveItem }
                 
-                updateStatusText(String(localized: "building tree...", bundle: .module, comment: "Archive operation status"))
+                updateStatusText(String(localized: "archiveStatusLoading", defaultValue: "Loading", bundle: .main))
                 
                 var loadedEntries = loaderResult.entries
                 if !loaderResult.hasTree {

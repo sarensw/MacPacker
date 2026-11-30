@@ -135,11 +135,11 @@ public final class ArchiveOutlineController: NSViewController {
 
     public static var defaultColumnTitles: [ArchiveViewerColumn: String] {
         [
-            .name: String(localized: "Name", bundle: .module, comment: "Column that shows the name of the archive files"),
-            .compressedSize: String(localized: "Packed Size", bundle: .module, comment: "Column that shows the packed size of the archive files"),
-            .uncompressedSize: String(localized: "Size", bundle: .module, comment: "Column that shows the unpacked size of the archive files"),
-            .modificationDate: String(localized: "Date Modified", bundle: .module, comment: "Column that shows the date the file was modified"),
-            .posixPermissions: String(localized: "Permissions", bundle: .module, comment: "Column that shows the Unix permissions of the archive files, such as -rw-r--r--"),
+            .name: String(localized: "columnName", defaultValue: "Name", bundle: .main),
+            .compressedSize: String(localized: "columnPackedSize", defaultValue: "Packed Size", bundle: .main),
+            .uncompressedSize: String(localized: "columnSize", defaultValue: "Size", bundle: .main),
+            .modificationDate: String(localized: "columnDateModified", defaultValue: "Date Modified", bundle: .main),
+            .posixPermissions: String(localized: "columnPermissions", defaultValue: "Permissions", bundle: .main),
         ]
     }
 

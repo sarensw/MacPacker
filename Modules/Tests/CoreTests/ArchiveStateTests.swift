@@ -997,7 +997,7 @@ extension AllCoreTests {
             state.open(url: url)
             try await state.openTask?.value
 
-            // At minimum, "loading..." and "building tree..." should have been emitted
+            // At minimum, "Loading" should have been emitted
             let nonNilTexts = texts.compactMap { $0 }
             #expect(!nonNilTexts.isEmpty)
         }
@@ -1017,7 +1017,7 @@ extension AllCoreTests {
 
             // Verify that status text was set during loading
             let allTexts = texts.compactMap { $0 }
-            #expect(allTexts.contains(where: { $0.contains("loading") }))
+            #expect(allTexts.contains("Loading"))
         }
     }
 

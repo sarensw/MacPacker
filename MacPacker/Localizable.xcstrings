@@ -8387,6 +8387,30 @@
         }
       }
     },
+    "archiveStatusLoading": {
+      "comment": "Status bar text while an archive is read",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        }
+      }
+    },
+    "archiveStatusSaving": {
+      "comment": "Status bar text while changes are saved into the archive",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving"
+          }
+        }
+      }
+    },
     "archiveTestChecksumMismatch": {
       "comment": "Progress window, under \"Damaged: <archive>\" after a test, when the checksum the archive keeps of itself (of the whole archive, or of its table of contents) no longer matches: part of it changed after it was made. Its files can still read, so this says why it counts as damaged.",
       "extractionState": "manual",
@@ -17468,6 +17492,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "密碼："
+          }
+        }
+      }
+    },
+    "commonPasswordOpenInApp": {
+      "comment": "Follows the notice that an archive is password protected, where no password can be asked for: the Quick Look preview, and Finder's Extract Here",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this archive in MacPacker to enter the password."
           }
         }
       }
