@@ -11,11 +11,10 @@ import SwiftUI
 
 struct GeneralSettingsView: View {
     @AppStorage(Keys.settingBreadcrumbPosition) var breadcrumbPosition: BreadcrumbPosition = .bottom
-    @AppStorage(Keys.showColumnCompressedSize) var showCompressedSize: Bool = true
-    @AppStorage(Keys.showColumnUncompressedSize) var showUncompressedSize: Bool = true
-    @AppStorage(Keys.showColumnModificationDate) var showModificationDate: Bool = true
-    @AppStorage(Keys.showColumnPosixPermissions) var showPermissions: Bool = false
-    @AppStorage(Keys.showParentRow) var showParentRow: Bool = false
+    @AppStorage(Keys.showColumnCompressedSize, store: .macPackerShared) var showCompressedSize: Bool = true
+    @AppStorage(Keys.showColumnUncompressedSize, store: .macPackerShared) var showUncompressedSize: Bool = true
+    @AppStorage(Keys.showColumnModificationDate, store: .macPackerShared) var showModificationDate: Bool = true
+    @AppStorage(Keys.showColumnPosixPermissions, store: .macPackerShared) var showPermissions: Bool = false
     @AppStorage(Keys.showHiddenFiles, store: .macPackerShared) var showHiddenFiles: Bool = false
     @AppStorage(Keys.quitOnLastWindowClosed) var quitOnLastWindowClosed: Bool = false
     @AppStorage(Keys.showMenuBarItem) var showMenuBarItem: Bool = false
@@ -46,17 +45,6 @@ struct GeneralSettingsView: View {
                 }
                 .padding(.leading, 8)
                 .toggleStyle(.checkbox)
-                .frame(width: 240, alignment: .leading)
-            }
-
-            HStack(alignment: .top) {
-                Text(.settingsShowParentFolderEntry)
-                    .frame(width: 200, alignment: .trailing)
-
-                HStack {
-                    Toggle(isOn: $showParentRow) {}
-                }
-                .padding(.leading, 8)
                 .frame(width: 240, alignment: .leading)
             }
 

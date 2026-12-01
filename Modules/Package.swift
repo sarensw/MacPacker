@@ -347,7 +347,7 @@ let package = Package(
     platforms: [ .macOS(.v14) ],
     products: [
         .library(name: "Core", targets: ["Core"]),
-        .library(name: "ArchivePreviewUI", targets: ["ArchivePreviewUI"]),
+        .library(name: "ArchiveUI", targets: ["ArchiveUI"]),
         .library(name: "FinderMenu", targets: ["FinderMenu"]),
         //.library(name: "SevenZipBridge", targets: ["SevenZipBridge"])
     ],
@@ -370,8 +370,7 @@ let package = Package(
                 "Swift7zip"
             ],
             resources: [
-                .copy("Formats/Catalog.json"),
-                .process("Localizable.xcstrings")
+                .copy("Formats/Catalog.json")
             ]
         ),
         // Shared by the app and the Finder extension. Stays dependency-free on
@@ -384,13 +383,10 @@ let package = Package(
             ]
         ),
         .target(
-            name: "ArchivePreviewUI",
+            name: "ArchiveUI",
             dependencies: [
                 "Core",
                 .product(name: "tb", package: "TailBeatKit")
-            ],
-            resources: [
-                .process("Localizable.xcstrings")
             ]
         ),
         .target(
@@ -452,7 +448,7 @@ let package = Package(
             name: "CoreTests",
             dependencies: [
                 "Core",
-                "ArchivePreviewUI",
+                "ArchiveUI",
                 "FinderMenu",
                 .product(name: "tb", package: "TailBeatKit")
             ],

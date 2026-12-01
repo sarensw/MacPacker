@@ -48,6 +48,36 @@
             "type": "feat",
             "highlight": true,
             "title": {
+                "en": "Browse archives as a tree",
+                "zh-Hans": "以树状视图浏览压缩包",
+                "fr": "Parcourir les archives en arborescence",
+                "de": "Archive als Baum durchsuchen",
+                "it": "Sfogliare gli archivi ad albero",
+                "ja": "アーカイブをツリー表示で閲覧",
+                "fa": "مرور آرشیوها به‌صورت درختی",
+                "pl": "Przeglądanie archiwów w widoku drzewa",
+                "pt-BR": "Navegar por arquivos compactados em árvore",
+                "ru": "Просмотр архивов в виде дерева",
+                "uk": "Перегляд архівів у вигляді дерева",
+                "es-MX": "Explorar archivos comprimidos en vista de árbol",
+                "ko": "트리 보기로 압축 파일 탐색",
+                "nl": "Archieven als boomstructuur doorbladeren",
+                "tr": "Arşivlere ağaç görünümünde göz atma",
+                "vi": "Duyệt tệp nén ở dạng cây",
+                "ar": "تصفح الأرشيفات في عرض شجري",
+                "ca": "Explora els arxius en forma d’arbre",
+                "el": "Περιήγηση σε συμπιεσμένα αρχεία ως δέντρο",
+                "nb": "Bla gjennom arkiver i trevisning",
+                "zh-TW": "以樹狀檢視瀏覽壓縮檔",
+                "hi": "आर्काइव को ट्री व्यू में ब्राउज़ करें",
+                "cs": "Procházení archivů ve stromové struktuře"
+            },
+            "issues": ["251"]
+          },
+          {
+            "type": "feat",
+            "highlight": true,
+            "title": {
                 "en": "Edit files in an archive with any text editor",
                 "zh-Hans": "用任意文本编辑器编辑压缩包中的文件",
                 "fr": "Modifier les fichiers d’une archive dans tout éditeur de texte",
@@ -77,6 +107,35 @@
           {
             "type": "fix",
             "title": {
+                "en": "Files in a tar.gz inside an archive won't open",
+                "zh-Hans": "压缩包内 tar.gz 中的文件无法打开",
+                "fr": "Les fichiers d’un tar.gz dans une archive ne s’ouvrent pas",
+                "de": "Dateien in einem tar.gz im Archiv öffnen sich nicht",
+                "it": "I file in un tar.gz dentro un archivio non si aprono",
+                "ja": "アーカイブ内の tar.gz にあるファイルを開けない",
+                "fa": "فایل‌های داخل tar.gz درون آرشیو باز نمی‌شوند",
+                "pl": "Pliki w tar.gz wewnątrz archiwum nie otwierają się",
+                "pt-BR": "Arquivos em um tar.gz dentro de um arquivo compactado não abrem",
+                "ru": "Файлы из tar.gz внутри архива не открываются",
+                "uk": "Файли з tar.gz усередині архіву не відкриваються",
+                "es-MX": "Los archivos de un tar.gz dentro de un archivo comprimido no se abren",
+                "ko": "압축 파일 안 tar.gz의 파일이 열리지 않음",
+                "nl": "Bestanden in een tar.gz in een archief openen niet",
+                "tr": "Arşivdeki tar.gz içindeki dosyalar açılmıyor",
+                "vi": "Tệp trong tar.gz nằm trong tệp nén không mở được",
+                "ar": "الملفات داخل tar.gz في أرشيف لا تُفتح",
+                "ca": "Els fitxers d’un tar.gz dins d’un arxiu no s’obren",
+                "el": "Τα αρχεία σε tar.gz μέσα σε συμπιεσμένο αρχείο δεν ανοίγουν",
+                "nb": "Filer i en tar.gz inni et arkiv åpnes ikke",
+                "zh-TW": "壓縮檔內 tar.gz 中的檔案無法開啟",
+                "hi": "आर्काइव के अंदर tar.gz की फ़ाइलें नहीं खुलतीं",
+                "cs": "Soubory v tar.gz uvnitř archivu se neotevřou"
+            },
+            "issues": ["440"]
+          },
+          {
+            "type": "fix",
+            "title": {
                 "en": "Opened files might vanish when space runs low",
                 "zh-Hans": "磁盘空间不足时，打开的文件可能会消失",
                 "fr": "Les fichiers ouverts peuvent disparaître si l’espace manque",
@@ -102,6 +161,71 @@
                 "cs": "Otevřené soubory mohou při nedostatku místa zmizet"
             },
             "issues": ["433"]
+          }
+        ]
+      },
+      {
+        "version": "1.3.1",
+        "items": [
+          {
+            "type": "fix",
+            "highlight": true,
+            "title": {
+                "en": "⌘↑ leaves nothing selected",
+                "zh-Hans": "⌘↑ 后未选中任何项目",
+                "fr": "Rien n’est sélectionné après ⌘↑",
+                "de": "Nach ⌘↑ ist nichts ausgewählt",
+                "it": "Dopo ⌘↑ non è selezionato nulla",
+                "ja": "⌘↑ のあと何も選択されない",
+                "fa": "پس از ⌘↑ چیزی انتخاب نمی‌شود",
+                "pl": "Po ⌘↑ nic nie jest zaznaczone",
+                "pt-BR": "⌘↑ não deixa nada selecionado",
+                "ru": "После ⌘↑ ничего не выбрано",
+                "uk": "Після ⌘↑ нічого не вибрано",
+                "es-MX": "⌘↑ no deja nada seleccionado",
+                "ko": "⌘↑ 후 아무것도 선택되지 않음",
+                "nl": "Na ⌘↑ is niets geselecteerd",
+                "tr": "⌘↑ sonrası hiçbir şey seçili değil",
+                "vi": "Sau ⌘↑ không có mục nào được chọn",
+                "ar": "لا شيء محدد بعد ⌘↑",
+                "ca": "⌘↑ no deixa res seleccionat",
+                "el": "Μετά το ⌘↑ δεν είναι τίποτα επιλεγμένο",
+                "nb": "Ingenting er markert etter ⌘↑",
+                "zh-TW": "⌘↑ 後未選取任何項目",
+                "hi": "⌘↑ के बाद कुछ भी चुना नहीं रहता",
+                "cs": "Po ⌘↑ není nic vybráno"
+            },
+            "issues": ["426"]
+          },
+          {
+            "type": "fix",
+            "highlight": true,
+            "title": {
+                "en": "Typing a search might crash the app on macOS 15",
+                "zh-Hans": "在 macOS 15 上输入搜索内容时应用程序可能崩溃",
+                "fr": "Saisir une recherche peut faire planter l’application sous macOS 15",
+                "de": "Tippen in der Suche kann die App unter macOS 15 abstürzen lassen",
+                "it": "Digitare una ricerca può mandare in crash l’applicazione su macOS 15",
+                "ja": "macOS 15 で検索語を入力するとアプリがクラッシュすることがある",
+                "fa": "تایپ در جستجو ممکن است در macOS 15 باعث از کار افتادن برنامه شود",
+                "pl": "Wpisywanie wyszukiwania może spowodować awarię aplikacji w macOS 15",
+                "pt-BR": "Digitar uma busca pode fazer o aplicativo falhar no macOS 15",
+                "ru": "Ввод поискового запроса может вызвать сбой приложения в macOS 15",
+                "uk": "Введення пошукового запиту може спричинити збій застосунку в macOS 15",
+                "es-MX": "Escribir una búsqueda puede hacer que la aplicación falle en macOS 15",
+                "ko": "macOS 15에서 검색어를 입력하면 앱이 충돌할 수 있음",
+                "nl": "Een zoekopdracht typen kan de app op macOS 15 laten crashen",
+                "tr": "macOS 15’te arama yazmak uygulamayı çökertebilir",
+                "vi": "Nhập từ khóa tìm kiếm có thể làm ứng dụng gặp sự cố trên macOS 15",
+                "ar": "كتابة نص البحث قد تؤدي إلى تعطّل التطبيق على macOS 15",
+                "ca": "Escriure una cerca pot fer fallar l’app al macOS 15",
+                "el": "Η πληκτρολόγηση αναζήτησης μπορεί να ρίξει την εφαρμογή στο macOS 15",
+                "nb": "Skriving i søket kan krasje appen på macOS 15",
+                "zh-TW": "在 macOS 15 上輸入搜尋內容時 App 可能當機",
+                "hi": "macOS 15 पर खोज टाइप करते समय ऐप क्रैश हो सकता है",
+                "cs": "Při psaní hledaného výrazu může aplikace na macOS 15 spadnout"
+            },
+            "issues": ["427"]
           }
         ]
       },

@@ -2891,6 +2891,42 @@
         }
       }
     },
+    "archiveDropCantChange": {
+      "comment": "Status bar, while a file is dragged over rows of an archive window that can't take it. The placeholder is the name of the archive that can't be written (a RAR, say, or an archive inside the archive), so nothing can be added there.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ can’t be changed"
+          }
+        }
+      }
+    },
+    "archiveDropNeedsPassword": {
+      "comment": "Status bar, while a file is dragged over a locked archive inside the archive. The placeholder is that archive's file name. Dropping the file asks for the password, then adds the file to it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ needs its password. Drop to enter it."
+          }
+        }
+      }
+    },
+    "archiveDropOpening": {
+      "comment": "Status bar, while a file dragged over an archive inside the archive waits for that archive to be unpacked, so that it can open and take the file. The placeholder is its file name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening %@…"
+          }
+        }
+      }
+    },
     "archiveEditedElsewhere": {
       "comment": "Bar at the top of the archive window once a file opened with “Edit with …” was saved in that app. %@ is the app's name, e.g. CotEditor. The Save button next to it writes the change into the archive.",
       "extractionState": "manual",
@@ -8375,6 +8411,30 @@
         }
       }
     },
+    "archiveStatusLoading": {
+      "comment": "Status bar text while an archive is read",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        }
+      }
+    },
+    "archiveStatusSaving": {
+      "comment": "Status bar text while changes are saved into the archive",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving"
+          }
+        }
+      }
+    },
     "archiveTestChecksumMismatch": {
       "comment": "Progress window, under \"Damaged: <archive>\" after a test, when the checksum the archive keeps of itself (of the whole archive, or of its table of contents) no longer matches: part of it changed after it was made. Its files can still read, so this says why it counts as damaged.",
       "extractionState": "manual",
@@ -11508,7 +11568,7 @@
       }
     },
     "commonAddToNamed": {
-      "comment": "Drop zone shown while dragging a file over an editable archive: releasing here adds the file to that archive. The placeholder is the archive's file name.",
+      "comment": "Status bar, while a file is dragged over an editable archive's list: dropping it adds the file there. The placeholder is the archive's file name, or the folder's path inside it (docs › images).",
       "extractionState": "manual",
       "localizations": {
         "ar": {
@@ -17456,6 +17516,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "密碼："
+          }
+        }
+      }
+    },
+    "commonPasswordOpenInApp": {
+      "comment": "Follows the notice that an archive is password protected, where no password can be asked for: the Quick Look preview, and Finder's Extract Here",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open this archive in MacPacker to enter the password."
           }
         }
       }
@@ -31658,150 +31730,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "在選單列顯示"
-          }
-        }
-      }
-    },
-    "settingsShowParentFolderEntry": {
-      "comment": "Setting that shows or hides the \"..\" row at the top of the archive window that leads back to the containing folder",
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "عرض إدخال المجلد الأصل (“..”)"
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra l'entrada de la carpeta superior («..»)"
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show parent folder entry (“..”)"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eintrag für übergeordneten Ordner („..“) anzeigen"
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Εμφάνιση καταχώρισης γονικού φακέλου («..»)"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show parent folder entry (“..”)"
-          }
-        },
-        "es-mx": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostrar la carpeta superior (“..”)"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show parent folder entry (“..”)"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Afficher le dossier parent (“..”)"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "पैरेंट फ़ोल्डर प्रविष्टि (“..”) दिखाएँ"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostra la voce cartella superiore (“..”)"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show parent folder entry (“..”)"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show parent folder entry (“..”)"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Item voor bovenliggende map tonen (“..”)"
-          }
-        },
-        "no": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vis oppføring i overordnet mappe (“..”)"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokaż wpis folderu nadrzędnego (“..”)"
-          }
-        },
-        "pt-br": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show parent folder entry (“..”)"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показывать родительскую папку («..»)"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show parent folder entry (“..”)"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показувати батьківську папку («..»)"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hiển thị mục thư mục cha (“..”)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "显示父目录项（“..”）"
-          }
-        },
-        "zh-TW": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "顯示上層資料夾項目（「..」）"
           }
         }
       }
