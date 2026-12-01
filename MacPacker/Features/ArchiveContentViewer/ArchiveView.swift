@@ -89,8 +89,8 @@ struct ArchiveView: View {
         }
         #if DEBUG
         // An editable archive's: the card over the toolbar, and where the file goes.
-        .onReceive(state.$canBeEdited.filter { $0 }.first()) { _ in
-            guard LaunchParameters.dropZone != nil else { return }
+        .onChange(of: state.canBeEdited, initial: true) { _, editable in
+            guard editable, LaunchParameters.dropZone != nil else { return }
             fileDragOverWindow(.entered)
             state.dropHint = .addInto([])
         }
