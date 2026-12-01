@@ -279,8 +279,9 @@ public class ArchiveState: ObservableObject {
     /// Their folders. Not in `tempDirectories`: the editor still has the files
     /// open after the reload that follows a save.
     private var editDirectories: [URL] = []
-    /// Names of the files taken back from an editor since the last save.
-    @Published private(set) public var changedInEditor: [String] = []
+    /// One on each copy's folder: a save in the editor comes back at once,
+    /// also while the window is behind it.
+    private var editWatchers: [FolderWatcher] = []
 
     public init(catalog: ArchiveTypeCatalog, engineSelector: ArchiveEngineSelectorProtocol) {
         self.catalog = catalog
@@ -426,7 +427,6 @@ extension ArchiveState {
         updateStatus(.idle)
 
         // saved, or the archive is gone; the copies stay unless `forgetEdits` ran
-        changedInEditor = []
         cleanTask = Task { [tempDirectories] in await CacheCleaner().remove(tempDirectories) }
         tempDirectories = []
     }
@@ -437,6 +437,7 @@ extension ArchiveState {
         tempDirectories += editDirectories
         editDirectories = []
         editedCopies = []
+        editWatchers = []
     }
     
     /// Closing the window or the Quick Look preview: a load still running
@@ -2049,7 +2050,7 @@ extension ArchiveState {
     }
 
     /// Extracts `item` and hands the copy to the editor (`openInEditor`). What
-    /// is saved there comes back with `takeBackEdits`.
+    /// is saved there comes back with `takeBackEdits`, as soon as it is saved.
     public func edit(item: ArchiveItem) {
         Task {
             do {
@@ -2093,13 +2094,16 @@ extension ArchiveState {
         updateStatusText(nil)
         editDirectories.append(result.tempDir)
         editedCopies.append(EditedCopy(url: result.url, folderPath: folderPath, stamp: FileStamp(result.url)))
+        if let watcher = FolderWatcher(result.tempDir, changed: { [weak self] in _ = self?.takeBackEdits() }) {
+            editWatchers.append(watcher)
+        }
         log.notice("Handed a file to the editor", context: ["copies": "\(editedCopies.count)"])
         openInEditor(result.url)
     }
 
-    /// The window is in front again: each copy saved in its editor since
-    /// replaces its entry, as a file of the same name dropped there would. A
-    /// save then writes it into the archive.
+    /// An editor saved, or the window is in front again: each copy saved in
+    /// its editor since replaces its entry, as a file of the same name dropped
+    /// there would. A save then writes it into the archive.
     ///
     /// - Returns: the last copy's take-back, whether it was added; the adds
     ///   run in turn.
@@ -2123,7 +2127,6 @@ extension ArchiveState {
             // if the add fails: the next time in front tries again.
             editedCopies[index].stamp = stamp
             let add = add(urls: [copy.url], into: folder, cancel: ExtractionCancelFlag())
-            let name = copy.url.lastPathComponent
             taken += 1
             last = Task {
                 guard await add.value else {
@@ -2132,7 +2135,6 @@ extension ArchiveState {
                     }
                     return false
                 }
-                if !changedInEditor.contains(name) { changedInEditor.append(name) }
                 return true
             }
         }

@@ -102,11 +102,9 @@ extension AllCoreTests {
             try saveInEditor("level = debug\n", into: copy)
             #expect(await state.takeBackEdits()?.value == true)
             #expect(state.hasPendingChanges)
-            #expect(state.changedInEditor == ["settings.ini"])
 
             await state.save()?.value
             #expect(state.error == nil)
-            #expect(state.changedInEditor.isEmpty)
             #expect(try systemEntries(archive).filter { $0.hasSuffix("settings.ini") }.count == 1)
             #expect(try content(of: "config/settings.ini", in: archive, dir) == "level = debug\n")
             #expect(try content(of: "notes.txt", in: archive, dir) == "notes\n")
@@ -122,7 +120,26 @@ extension AllCoreTests {
 
             #expect(state.takeBackEdits() == nil)
             #expect(!state.hasPendingChanges)
-            #expect(state.changedInEditor.isEmpty)
+        }
+
+        /// A save in the editor comes back on its own, also while the window
+        /// is behind the editor: nobody has to bring MacPacker forward.
+        @Test func aSaveInTheEditorComesBackWithoutTheWindowInFront() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let archive = try makeArchive(.zip, in: dir)
+            let (state, handed) = try await open(archive)
+            let copy = try await edit("notes.txt", in: state, handed)
+
+            try saveInEditor("changed\n", into: copy)
+
+            let deadline = Date().addingTimeInterval(10)
+            while !state.hasPendingChanges, Date() < deadline {
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            #expect(state.hasPendingChanges)
+            await state.save()?.value
+            #expect(try content(of: "notes.txt", in: archive, dir) == "changed\n")
         }
 
         /// The editor keeps the file open after the archive is saved, and what
@@ -227,7 +244,7 @@ extension AllCoreTests {
         }
 
         /// A copy that could not be put back is tried again the next time the
-        /// window comes to the front, and the bar names only what is pending.
+        /// window comes to the front.
         @Test func aFailedTakeBackIsTriedAgain() async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
@@ -237,12 +254,10 @@ extension AllCoreTests {
 
             state.scanFiles = { _, _, _ in throw CocoaError(.fileReadNoPermission) }
             #expect(await state.takeBackEdits()?.value == false)
-            #expect(state.changedInEditor.isEmpty)
             #expect(!state.hasPendingChanges)
 
             state.scanFiles = { urls, base, cancel in try await FileScanner().scan(urls, under: base, cancel: cancel) }
             #expect(await state.takeBackEdits()?.value == true)
-            #expect(state.changedInEditor == ["notes.txt"])
             #expect(state.hasPendingChanges)
         }
 

@@ -2927,18 +2927,6 @@
         }
       }
     },
-    "archiveEditedElsewhere": {
-      "comment": "Bar at the top of the archive window once a file opened with “Edit with …” was saved in that app. %@ is the app's name, e.g. CotEditor. The Save button next to it writes the change into the archive.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Changes made in %@ are not in the archive yet."
-          }
-        }
-      }
-    },
     "archiveExtractChooseDestination": {
       "comment": "Message of the panel that picks where to extract the archives selected in Finder",
       "extractionState": "manual",
