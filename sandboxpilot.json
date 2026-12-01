@@ -53,7 +53,7 @@
         },
         {
             "name": "07-drop-add",
-            "description": "Drag & drop — the drop-zone overlay pinned with the 'add' zone highlighted (FrameBison adds the pointer and the dragged file)",
+            "description": "Drag & drop — pinned as while a file is dragged over the list: the card over the toolbar that would open it, and the status bar saying where it goes (FrameBison adds the pointer and the dragged file)",
             "window": "archive.window",
             "arguments": ["-DisableUpdateChecks", "YES", "-ArchivePath", "{archive}", "-DropZone", "add"]
         },

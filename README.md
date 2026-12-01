@@ -169,8 +169,8 @@ Pull requests may need rework or some wait time before they can be merged. Openi
 - [x] Create ZIP and 7z archives, with a password and split into volumes
 - [x] Edit ZIP and 7z archives: add, replace, and delete files
 - [x] Integrity check: test an archive without extracting it
+- [x] Tree view of an archive's contents
 - [ ] Recovery of damaged archives
-- [ ] Tree view of an archive's contents
 
 ## License
 
