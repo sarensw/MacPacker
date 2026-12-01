@@ -24,6 +24,7 @@
   <a href="#installation">Install</a> ·
   <a href="#supported-formats">Formats</a> ·
   <a href="https://macpacker.app/en/docs">Docs</a> ·
+  <a href="https://discord.gg/dTawuWEvBx">Discord</a> ·
   <a href="#support-the-project">Support</a> ·
   <a href="#contributing">Contribute</a>
 </p>
@@ -32,24 +33,26 @@
   <img src="https://raw.githubusercontent.com/sarensw/MacPacker/main/assets/v0.15.4_main.gif" alt="MacPacker demo" />
 </p>
 
-MacPacker is a free and open source archive manager for macOS. It opens 40+ archive, disk image, and compression formats, lets you peek inside without extracting, drills into nested archives, and hands you exactly the files you want via drag & drop. It also creates and edits ZIP and 7z archives, optionally with a password and split into volumes. Open source, because essential tools should be free. Inspired by 7-Zip, but built natively for the Mac.
+MacPacker is a free and open source archive manager for macOS. It opens 40+ archive, disk image, and compression formats, lets you peek inside without extracting, drills into nested archives, and hands you exactly the files you want via drag & drop. It also creates and edits ZIP and 7z archives, optionally with a password and split into volumes. Open source, because essential tools should be free. Inspired by 7-Zip, but built natively for the Mac. Uses [7-Zip](https://www.7-zip.org) (LGPL).
 
 ## Features
 
-- **Peek inside** — Browse the full contents of any archive without extracting a single byte.
+- **Peek inside** — Browse the full contents of any archive as a tree, without extracting a single byte.
 - **Nested archives** — Archives inside archives? Drill in seamlessly, in the app and in Quick Look, with no intermediate extractions.
 - **Selective extraction** — Drag out exactly the files you need. No more 2 GB extractions for one config file.
-- **Smart extraction** — Several top-level items land in a folder named after the archive; a single folder never ends up nested inside another.
-- **Create archives** — Compress to ZIP or 7z from the Compress window or straight from Finder, with a password (AES-256) if you like.
-- **Edit & save** — Add, replace, and delete files in ZIP and 7z archives, then save in place.
+- **Smart extraction** — Several top-level items land in a folder named after the archive; a single folder never ends up nested inside another. Optionally, opening an archive extracts it right away.
+- **Create archives** — Compress to ZIP or 7z from the Quick Compress window or straight from Finder, with a password (AES-256) if you like.
+- **Edit & save** — Add, replace, and delete files in ZIP and 7z archives, nested ones included, then save in place.
+- **Test archives** — Check an archive for damage without extracting it.
 - **Split archives** — Open multi-volume ZIP and 7z archives, and split new ones into volumes.
 - **Quick Look** — Preview archive contents straight from Finder with the spacebar, comic book archives (cbz, cbr) included.
-- **Finder integration** — Right-click to extract or compress without leaving Finder. Choose which menu entries appear in Settings.
+- **Finder integration** — Right-click to extract or compress without leaving Finder. Choose which menu entries appear in Settings. In iCloud Drive and other cloud folders, use the Services menu.
 - **Encrypted archives** — Open password-protected and encrypted archives.
-- **Keeps Mac file information** — Finder tags, custom icons, permissions, and symbolic links survive archiving and extraction, so extracted apps still launch.
+- **Keeps Mac file information** — Finder tags, custom icons, permissions, and symbolic links survive archiving and extraction, so extracted apps still launch. Sharing with Windows? Leave all Mac-specific data out.
+- **Readable file names** — Detects the encoding of file names in older archives, and lets you pick another.
 - **Built for the keyboard** — Navigate archives with the same keys you use in Finder, with breadcrumbs, sortable columns, and search.
 - **Smart detection** — Recognizes formats by their magic number, not just the file extension.
-- **Speaks your language** — Available in [21 languages](#languages).
+- **Speaks your language** — Available in [23 languages](#languages).
 
 ## Supported Formats
 
@@ -67,9 +70,9 @@ See the [full format reference and per-format guides](https://macpacker.app/en/d
 
 ## Languages
 
-MacPacker is available in 21 languages. Missing yours, or spotted a mistake? [Help translate](#translation).
+MacPacker is available in 23 languages. Missing yours, or spotted a mistake? [Help translate](#translation).
 
-<table><tr><td>ar&nbsp;🇸🇦 · ca&nbsp;🇦🇩 · de&nbsp;🇩🇪 · el&nbsp;🇬🇷 · en&nbsp;🇬🇧 · es&nbsp;🇲🇽 · fa&nbsp;🇮🇷 · fr&nbsp;🇫🇷 · it&nbsp;🇮🇹 · ja&nbsp;🇯🇵 · ko&nbsp;🇰🇷 · nb&nbsp;🇳🇴 · nl&nbsp;🇳🇱 · pl&nbsp;🇵🇱 · pt&nbsp;🇧🇷 · ru&nbsp;🇷🇺 · tr&nbsp;🇹🇷 · uk&nbsp;🇺🇦 · vi&nbsp;🇻🇳 · zh&nbsp;🇨🇳 · zh&nbsp;🇹🇼</td></tr></table>
+<table><tr><td>ar&nbsp;🇸🇦 · ca&nbsp;🇦🇩 · cs&nbsp;🇨🇿 · de&nbsp;🇩🇪 · el&nbsp;🇬🇷 · en&nbsp;🇬🇧 · es&nbsp;🇲🇽 · fa&nbsp;🇮🇷 · fr&nbsp;🇫🇷 · hi&nbsp;🇮🇳 · it&nbsp;🇮🇹 · ja&nbsp;🇯🇵 · ko&nbsp;🇰🇷 · nb&nbsp;🇳🇴 · nl&nbsp;🇳🇱 · pl&nbsp;🇵🇱 · pt&nbsp;🇧🇷 · ru&nbsp;🇷🇺 · tr&nbsp;🇹🇷 · uk&nbsp;🇺🇦 · vi&nbsp;🇻🇳 · zh&nbsp;🇨🇳 · zh&nbsp;🇹🇼</td></tr></table>
 
 ## Installation
 
@@ -108,7 +111,7 @@ MacPacker is built by [Stephan Arenswald](https://x.com/sarensw). If you like it
 
 - **[FrameBeast](https://leanbytes.io/#framebeast)** — Marketing assets for your app, from localized App Store screenshots to social headers.
 - **[FileFillet](https://www.filefillet.com)** — Organize files quickly on macOS.
-- **[TailBeat](https://tailbeat.dev)** — Native log viewer for Apple developers that your AI coding agent can read too.
+- **[TailBeat UI](https://ui.tailbeat.dev)** — Native log viewer for Apple developers that your AI coding agent can read too.
 - **[FlowMoose](https://flowmoose.app)** — Voice dictation in any Mac app, entirely on your Mac.
 
 ## Contributing
@@ -171,6 +174,12 @@ Pull requests may need rework or some wait time before they can be merged. Openi
 - [x] Integrity check: test an archive without extracting it
 - [x] Tree view of an archive's contents
 - [ ] Recovery of damaged archives
+
+## Acknowledgements
+
+MacPacker uses [7-Zip](https://www.7-zip.org) (LGPL) by Igor Pavlov to open, test, and write archives. [XADMaster](https://github.com/MacPaw/XADMaster) (LGPL) opens StuffIt and ZIPX, [SWCompression](https://github.com/tsolomko/SWCompression) (MIT) opens LZ4, and [Sparkle](https://sparkle-project.org) (MIT) updates the direct download.
+
+The app lists every component with its license in Settings ▸ About ▸ Acknowledgements.
 
 ## License
 
