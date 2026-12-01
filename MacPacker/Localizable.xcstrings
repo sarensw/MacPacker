@@ -29418,18 +29418,6 @@
         }
       }
     },
-    "settingsGetCotEditor": {
-      "comment": "Settings › General, entry of the “Edit files with” menu when CotEditor is not installed: opens CotEditor's page in the App Store. CotEditor is a free text editor; its name stays as it is.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Get CotEditor…"
-          }
-        }
-      }
-    },
     "settingsHomeFolder": {
       "comment": "Label of the home-folder row in the Permissions settings",
       "extractionState": "manual",

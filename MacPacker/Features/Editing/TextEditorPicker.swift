@@ -2,8 +2,8 @@
 //  TextEditorPicker.swift
 //  MacPacker
 //
-//  Settings › General › "Edit files with": the installed editors, CotEditor
-//  to get when it is missing, and any other app.
+//  Settings › General › "Edit files with": the known editors that are
+//  installed, and any other app.
 //
 
 import AppKit
@@ -13,8 +13,7 @@ import SwiftUI
 struct TextEditorPicker: View {
     @AppStorage(Keys.textEditor) private var chosen: String = ""
 
-    /// Entries that do something instead of being picked.
-    private static let getCotEditor = "getCotEditor"
+    /// The entry that asks for an app instead of being one.
     private static let other = "other"
 
     var body: some View {
@@ -27,9 +26,6 @@ struct TextEditorPicker: View {
                 Text(verbatim: TextEditorApps.name(of: id)).tag(id)
             }
             Divider()
-            if !TextEditorApps.isInstalled(TextEditors.cotEditor) {
-                Text(.settingsGetCotEditor).tag(Self.getCotEditor)
-            }
             Text(.settingsEditorOther).tag(Self.other)
         } label: {
             // shown by the row's own text; VoiceOver reads it from here
@@ -39,12 +35,9 @@ struct TextEditorPicker: View {
     }
 
     private func pick(_ id: String) {
-        switch id {
-        case Self.getCotEditor:
-            NSWorkspace.shared.open(TextEditorApps.cotEditorStorePage)
-        case Self.other:
+        if id == Self.other {
             if let app = chooseApp() { chosen = app }
-        default:
+        } else {
             chosen = id
         }
     }

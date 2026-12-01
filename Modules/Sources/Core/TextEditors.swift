@@ -12,8 +12,14 @@ public enum TextEditors {
     public static let cotEditor = "com.coteditor.CotEditor"
     /// Part of macOS: always there.
     public static let textEdit = "com.apple.TextEdit"
-    /// Offered in Settings when installed, in this order.
-    public static let suggested = [cotEditor, textEdit, "com.barebones.bbedit", "com.microsoft.VSCode"]
+    /// Offered in Settings when installed, in this order: CotEditor, TextEdit,
+    /// then BBEdit, Cursor, MacVim, Nova, Sublime Text, TextMate, Visual Studio
+    /// Code, VSCodium and Zed. One not installed is not shown.
+    public static let suggested = [
+        cotEditor, textEdit,
+        "com.barebones.bbedit", "com.todesktop.230313mzl4w4u92", "org.vim.MacVim", "com.panic.Nova",
+        "com.sublimetext.4", "com.macromates.TextMate", "com.microsoft.VSCode", "com.vscodium", "dev.zed.Zed",
+    ]
 
     /// The editor Edit uses: the one chosen in Settings while it is installed,
     /// else CotEditor, else TextEdit.

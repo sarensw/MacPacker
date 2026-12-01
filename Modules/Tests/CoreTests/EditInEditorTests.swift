@@ -273,15 +273,20 @@ extension AllCoreTests {
                 == TextEditors.textEdit)
         }
 
-        /// Settings lists only what is installed, plus the Mac's own app for
-        /// text and an app picked with "Other…", each once.
+        /// Settings lists the known editors that are installed, in their
+        /// order, then the Mac's own app for text and an app picked with
+        /// "Other…", each once. Nothing that isn't installed, CotEditor neither.
         @Test func settingsListsInstalledEditorsOnce() {
-            let installed: Set = [TextEditors.textEdit, "com.microsoft.VSCode", "com.sublimetext.4", "org.vim.MacVim"]
+            let installed: Set = [TextEditors.textEdit, "com.microsoft.VSCode", "org.vim.MacVim",
+                                  "com.example.SystemText", "com.example.Picked"]
 
-            let listed = TextEditors.listed(chosen: "org.vim.MacVim", systemDefault: "com.sublimetext.4",
+            let listed = TextEditors.listed(chosen: "com.example.Picked", systemDefault: "com.example.SystemText",
                                             isInstalled: installed.contains)
 
-            #expect(listed == [TextEditors.textEdit, "com.microsoft.VSCode", "com.sublimetext.4", "org.vim.MacVim"])
+            #expect(listed == [TextEditors.textEdit, "org.vim.MacVim", "com.microsoft.VSCode",
+                               "com.example.SystemText", "com.example.Picked"])
+            #expect(TextEditors.listed(chosen: TextEditors.textEdit, systemDefault: TextEditors.textEdit,
+                                       isInstalled: installed.contains).filter { $0 == TextEditors.textEdit }.count == 1)
         }
     }
 }

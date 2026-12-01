@@ -34,10 +34,7 @@ enum TextEditorApps {
 
     /// The app's name as Finder shows it.
     static func name(of id: String) -> String {
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else {
-            // only CotEditor is offered without being installed
-            return id == TextEditors.cotEditor ? "CotEditor" : id
-        }
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return id }
         let name = FileManager.default.displayName(atPath: url.path)
         return name.hasSuffix(".app") ? String(name.dropLast(4)) : name
     }
@@ -54,6 +51,4 @@ enum TextEditorApps {
             }
         }
     }
-
-    static let cotEditorStorePage = URL(string: "macappstore://apps.apple.com/app/id1024640650")!
 }
