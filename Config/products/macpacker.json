@@ -102,6 +102,35 @@
                 "cs": "Soubory v tar.gz uvnitř archivu se neotevřou"
             },
             "issues": ["440"]
+          },
+          {
+            "type": "fix",
+            "title": {
+                "en": "Files added to an archive won't open until saved",
+                "zh-Hans": "添加到压缩包的文件在保存前无法打开",
+                "fr": "Les fichiers ajoutés à une archive ne s’ouvrent pas avant l’enregistrement",
+                "de": "Hinzugefügte Dateien öffnen sich erst nach dem Speichern",
+                "it": "I file aggiunti a un archivio non si aprono prima del salvataggio",
+                "ja": "アーカイブに追加したファイルを保存前に開けない",
+                "fa": "فایل‌های افزوده‌شده به آرشیو تا پیش از ذخیره باز نمی‌شوند",
+                "pl": "Pliki dodane do archiwum nie otwierają się przed zapisaniem",
+                "pt-BR": "Arquivos adicionados a um arquivo compactado não abrem antes de salvar",
+                "ru": "Файлы, добавленные в архив, не открываются до сохранения",
+                "uk": "Файли, додані до архіву, не відкриваються до збереження",
+                "es-MX": "Los archivos agregados a un archivo comprimido no se abren antes de guardar",
+                "ko": "압축 파일에 추가한 파일이 저장 전에는 열리지 않음",
+                "nl": "Toegevoegde bestanden openen pas na het opslaan",
+                "tr": "Arşive eklenen dosyalar kaydedilmeden açılmıyor",
+                "vi": "Tệp thêm vào tệp nén không mở được trước khi lưu",
+                "ar": "الملفات المضافة إلى أرشيف لا تُفتح قبل الحفظ",
+                "ca": "Els fitxers afegits a un arxiu no s’obren fins que es desa",
+                "el": "Τα αρχεία που προσθέτετε δεν ανοίγουν πριν από την αποθήκευση",
+                "nb": "Filer lagt til i et arkiv åpnes ikke før det er lagret",
+                "zh-TW": "新增到壓縮檔的檔案在儲存前無法開啟",
+                "hi": "आर्काइव में जोड़ी गई फ़ाइलें सेव करने से पहले नहीं खुलतीं",
+                "cs": "Soubory přidané do archivu se před uložením neotevřou"
+            },
+            "issues": ["450"]
           }
         ]
       },
