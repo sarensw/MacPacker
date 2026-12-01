@@ -1360,6 +1360,9 @@ extension ArchiveState {
                 rereadsAfterSave += 1
                 isReloadNeeded = true
                 self.isSaving = false
+                // saved in the editor meanwhile, and left alone until here: a
+                // window that closes after its save would drop it
+                _ = await takeBackEdits()?.value
                 return .written
             } catch SevenZipError.cancelled {
                 // Stopped on request, and nothing half-written is left behind:

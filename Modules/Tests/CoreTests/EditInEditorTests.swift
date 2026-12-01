@@ -123,15 +123,17 @@ extension AllCoreTests {
         }
 
         /// A save in the editor comes back on its own, also while the window
-        /// is behind the editor: nobody has to bring MacPacker forward.
-        @Test func aSaveInTheEditorComesBackWithoutTheWindowInFront() async throws {
+        /// is behind the editor: nobody has to bring MacPacker forward. Editors
+        /// put a new file in the copy's place, or write into the same one.
+        @Test(arguments: [true, false])
+        func aSaveInTheEditorComesBackWithoutTheWindowInFront(asANewFile: Bool) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let archive = try makeArchive(.zip, in: dir)
             let (state, handed) = try await open(archive)
             let copy = try await edit("notes.txt", in: state, handed)
 
-            try saveInEditor("changed\n", into: copy)
+            try "changed\n".write(to: copy, atomically: asANewFile, encoding: .utf8)
 
             let deadline = Date().addingTimeInterval(10)
             while !state.hasPendingChanges, Date() < deadline {
@@ -140,6 +142,28 @@ extension AllCoreTests {
             #expect(state.hasPendingChanges)
             await state.save()?.value
             #expect(try content(of: "notes.txt", in: archive, dir) == "changed\n")
+        }
+
+        /// Saved in the editor while MacPacker writes the archive: it is back
+        /// when the write is over, so a window that closes after its save
+        /// doesn't take the edit with it.
+        @Test func aSaveInTheEditorDuringASaveIsBackWhenItIsOver() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let archive = try makeArchive(.zip, in: dir)
+            let (state, handed) = try await open(archive)
+            let copy = try await edit("notes.txt", in: state, handed)
+            try saveInEditor("first\n", into: copy)
+            _ = await state.takeBackEdits()?.value
+
+            let saving = state.save()
+            try saveInEditor("again\n", into: copy)
+            await saving?.value
+
+            #expect(state.error == nil)
+            #expect(state.hasPendingChanges)
+            await state.save()?.value
+            #expect(try content(of: "notes.txt", in: archive, dir) == "again\n")
         }
 
         /// The editor keeps the file open after the archive is saved, and what
@@ -257,7 +281,12 @@ extension AllCoreTests {
             #expect(!state.hasPendingChanges)
 
             state.scanFiles = { urls, base, cancel in try await FileScanner().scan(urls, under: base, cancel: cancel) }
-            #expect(await state.takeBackEdits()?.value == true)
+            // more than once: the watcher's own try may be under way, and fail
+            let deadline = Date().addingTimeInterval(10)
+            while !state.hasPendingChanges, Date() < deadline {
+                _ = await state.takeBackEdits()?.value
+                try await Task.sleep(for: .milliseconds(20))
+            }
             #expect(state.hasPendingChanges)
         }
 

@@ -3,8 +3,7 @@
 //  Modules
 //
 //  Tells when something in a folder changes on disk, through FSEvents: a
-//  file written in place (VS Code) or replaced by a new one (CotEditor,
-//  TextEdit) alike.
+//  file written in place or replaced by a new one alike.
 //
 
 import CoreServices
