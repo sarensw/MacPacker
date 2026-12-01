@@ -272,6 +272,25 @@ extension AllCoreTests {
             #expect(!state.isBusy)
         }
 
+        /// #450. So does a disk image, which lists a folder tree of its own.
+        @Test func anUnsavedDiskImageOpensBelowItsRow() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let state = try await open(.opened, in: dir)
+            let image = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+                .appendingPathComponent("defaultArchive.dmg")
+            #expect(await state.add(url: image).value)
+            let item = try row("defaultArchive.dmg", in: state)
+
+            try await state.openInPlace(item: item)
+
+            #expect(state.displayedChildren(of: item).map(\.name) == ["folder", "hello world.txt"], "\(state.error ?? "")")
+            let content = Bundle.module.url(forResource: "defaultArchiveContent", withExtension: nil)!
+            #expect(try text(try await quickLook(try row("hello world.txt", in: state), in: state))
+                == text(content.appendingPathComponent("hello world.txt")))
+            #expect(!state.canChange(item))
+        }
+
         /// #450. A double click on it goes into it, as into an archive inside.
         @Test func aDoubleClickGoesIntoAnUnsavedArchive() async throws {
             let dir = try makeTempDir()

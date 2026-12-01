@@ -7,6 +7,7 @@
 
 import Testing
 import Foundation
+import Swift7zip
 @testable import Core
 
 extension AllCoreTests {
@@ -868,6 +869,46 @@ extension AllCoreTests {
             #expect(state.selectedItem === package)
             #expect(state.childItems?.isEmpty == false)
             #expect(state.childItems?.contains { $0.name == "hello world.txt" } == true)
+        }
+
+        private func row(_ name: String, in state: ArchiveState) throws -> ArchiveItem {
+            try #require(state.entries.values.first { $0.name == name && $0.type != .root }, "no row \(name)")
+        }
+
+        /// An archive that comes with a folder tree of its own, as disk images do,
+        /// lists inside another archive what it lists when it is opened itself,
+        /// and its files come out of it. Its rows hung off an item that was not
+        /// in the window: it opened, and was empty.
+        @Test(arguments: ["dmg", "fat", "qcow2", "vdi", "vhd", "vhdx", "vmdk", "wim", "xar"])
+        func anArchiveWithATreeOfItsOwnOpensInsideAnother(ext: String) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let name = "defaultArchive.\(ext)"
+            let fixture = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!.appendingPathComponent(name)
+            let alone = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            alone.open(url: fixture)
+            try await alone.openTask?.value
+            let zip = dir.appendingPathComponent("outer.zip")
+            try SevenZipArchive.writeArchive(
+                destination: zip, items: [.addFile(archivePath: name, diskPath: fixture)], options: .init(format: .zip))
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            state.open(url: zip)
+            try await state.openTask?.value
+            let item = try row(name, in: state)
+
+            try await state.openInPlace(item: item)
+
+            let names = state.displayedChildren(of: item).map(\.name).sorted()
+            #expect(names == alone.displayedChildren(of: try #require(alone.root)).map(\.name).sorted(), "\(state.error ?? "")")
+            #expect(names.contains("hello world.txt"))
+            let readme = try row("README.md", in: state)
+            #expect(state.namesFromTop(of: readme) == [name, "folder", "README.md"])
+            let aloneReadme = try await alone.extractToTemp(item: try row("README.md", in: alone))
+            #expect(try Data(contentsOf: await state.extractToTemp(item: readme)) == Data(contentsOf: aloneReadme))
+
+            // a double click goes into it
+            try await state.openAsync(item: item)
+            #expect(state.childItems?.map(\.name).sorted() == names)
         }
     }
 

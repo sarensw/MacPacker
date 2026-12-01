@@ -1939,7 +1939,13 @@ extension ArchiveState {
                 updateStatusText(String(localized: "archiveStatusLoading", defaultValue: "Loading", bundle: .main))
                 
                 var loadedEntries = loaderResult.entries
-                if !loaderResult.hasTree {
+                if loaderResult.hasTree {
+                    // listed as a tree, like a disk image: its top level lies in this row
+                    for id in loaderResult.root.children ?? [] {
+                        loadedEntries[id]?.parent = archiveItem.id
+                        archiveItem.addChild(id)
+                    }
+                } else {
                     let builderResult = await archiveLoader.buildTree(at: archiveItem)
                     // keep a load error — a clean tree build does not undo it
                     self.error = builderResult.error ?? self.error
