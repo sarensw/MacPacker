@@ -131,6 +131,35 @@
                 "cs": "Soubory přidané do archivu se před uložením neotevřou"
             },
             "issues": ["450"]
+          },
+          {
+            "type": "fix",
+            "title": {
+                "en": "Disk images and packages in archives open empty",
+                "zh-Hans": "压缩包内的磁盘映像和软件包打开后为空",
+                "fr": "Les images disque et paquets dans une archive s’ouvrent vides",
+                "de": "Image-Dateien und Pakete im Archiv öffnen sich leer",
+                "it": "Immagini disco e pacchetti negli archivi si aprono vuoti",
+                "ja": "アーカイブ内のディスクイメージやパッケージが空で開く",
+                "fa": "ایمیج‌های دیسک و بسته‌ها درون آرشیو خالی باز می‌شوند",
+                "pl": "Obrazy dysków i pakiety w archiwach otwierają się puste",
+                "pt-BR": "Imagens de disco e pacotes em um arquivo compactado abrem vazios",
+                "ru": "Образы дисков и пакеты в архивах открываются пустыми",
+                "uk": "Образи дисків і пакети в архівах відкриваються порожніми",
+                "es-MX": "Imágenes de disco y paquetes en un archivo comprimido se abren vacíos",
+                "ko": "압축 파일 안의 디스크 이미지와 패키지가 빈 상태로 열림",
+                "nl": "Schijfkopieën en pakketten in een archief openen leeg",
+                "tr": "Arşivdeki disk görüntüleri ve paketler boş açılıyor",
+                "vi": "Ảnh đĩa và gói trong tệp nén mở ra bị trống",
+                "ar": "صور القرص والحزم داخل أرشيف تُفتح فارغة",
+                "ca": "Les imatges de disc i els paquets dins d’un arxiu s’obren buits",
+                "el": "Είδωλα δίσκων και πακέτα μέσα σε συμπιεσμένα αρχεία ανοίγουν κενά",
+                "nb": "Diskfiler og pakker inni et arkiv åpnes tomme",
+                "zh-TW": "壓縮檔內的磁碟映像檔和套件開啟後是空的",
+                "hi": "आर्काइव के अंदर डिस्क इमेज और पैकेज खाली खुलते हैं",
+                "cs": "Obrazy disků a balíčky uvnitř archivu se otevřou prázdné"
+            },
+            "issues": ["453"]
           }
         ]
       },
