@@ -75,35 +75,6 @@
             "issues": ["251"]
           },
           {
-            "type": "feat",
-            "title": {
-                "en": "Edit archives inside archives",
-                "zh-Hans": "编辑压缩包内的压缩包",
-                "fr": "Modifier les archives imbriquées",
-                "de": "Archive in Archiven bearbeiten",
-                "it": "Modificare gli archivi annidati",
-                "ja": "アーカイブ内のアーカイブを編集",
-                "fa": "ویرایش آرشیوهای درون آرشیو",
-                "pl": "Edytowanie archiwów wewnątrz archiwów",
-                "pt-BR": "Editar arquivos compactados aninhados",
-                "ru": "Редактирование вложенных архивов",
-                "uk": "Редагування вкладених архівів",
-                "es-MX": "Editar archivos comprimidos anidados",
-                "ko": "압축 파일 안의 압축 파일 편집",
-                "nl": "Archieven in archieven bewerken",
-                "tr": "Arşiv içindeki arşivleri düzenleme",
-                "vi": "Chỉnh sửa tệp nén nằm trong tệp nén",
-                "ar": "تحرير الأرشيفات داخل الأرشيفات",
-                "ca": "Edita arxius dins d’arxius",
-                "el": "Επεξεργασία ένθετων συμπιεσμένων αρχείων",
-                "nb": "Rediger arkiver inni arkiver",
-                "zh-TW": "編輯壓縮檔內的壓縮檔",
-                "hi": "आर्काइव के अंदर के आर्काइव संपादित करें",
-                "cs": "Úpravy archivů uvnitř archivů"
-            },
-            "issues": ["269"]
-          },
-          {
             "type": "fix",
             "title": {
                 "en": "Files in a tar.gz inside an archive won't open",
@@ -131,35 +102,6 @@
                 "cs": "Soubory v tar.gz uvnitř archivu se neotevřou"
             },
             "issues": ["440"]
-          },
-          {
-            "type": "fix",
-            "title": {
-                "en": "Sorting in Quick Look doesn't work",
-                "zh-Hans": "快速查看中无法排序",
-                "fr": "Le tri ne fonctionne pas dans Coup d’œil",
-                "de": "Sortieren in „Übersicht“ funktioniert nicht",
-                "it": "L’ordinamento in Visualizzazione rapida non funziona",
-                "ja": "クイックルックで並べ替えができない",
-                "fa": "مرتب‌سازی در Quick Look کار نمی‌کند",
-                "pl": "Sortowanie w Szybkim przeglądzie nie działa",
-                "pt-BR": "A ordenação na Visualização Rápida não funciona",
-                "ru": "В Быстром просмотре не работает сортировка",
-                "uk": "У Швидкому перегляді не працює сортування",
-                "es-MX": "No se puede ordenar en Vista rápida",
-                "ko": "훑어보기에서 정렬이 되지 않음",
-                "nl": "Sorteren in Snelle weergave werkt niet",
-                "tr": "Göz At’ta sıralama çalışmıyor",
-                "vi": "Không sắp xếp được trong Xem nhanh",
-                "ar": "الفرز لا يعمل في المعاينة السريعة",
-                "ca": "L’ordenació a Vista ràpida no funciona",
-                "el": "Η ταξινόμηση στην Άμεση προβολή δεν λειτουργεί",
-                "nb": "Sortering i Hurtigvisning virker ikke",
-                "zh-TW": "快速查看中無法排序",
-                "hi": "“झलक देखें” में सॉर्टिंग काम नहीं करती",
-                "cs": "Řazení v Rychlém náhledu nefunguje"
-            },
-            "issues": ["423"]
           }
         ]
       },
