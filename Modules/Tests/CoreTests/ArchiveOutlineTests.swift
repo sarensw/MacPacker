@@ -1079,13 +1079,9 @@ extension AllCoreTests {
             #expect(onTopFile.item == nil && onTopFile.index == 1, "no line at top.txt's place: \(onTopFile)")
         }
 
-        /// An archive added but not saved is a file like any other until it is:
-        /// no triangle, and a file dropped on it goes beside it. Read from the
-        /// archive, where it isn't yet, it opened to nothing, and a file
-        /// dropped on it was lost (#450 makes it open).
-        @Test func anArchiveAddedButNotSavedIsAFileUntilSaved() async throws {
-            let dir = try makeTempDir()
-            defer { try? FileManager.default.removeItem(at: dir) }
+        /// The archive of `openArchive`, with photos.zip (p1.txt) added to it and
+        /// not saved, in the window's list.
+        private func addUnsavedArchive(in dir: URL) async throws -> (ArchiveState, ArchiveOutlineController, ArchiveItem) {
             let state = try await openArchive(in: dir)
             let list = makeList(.window, for: state)
             let photos = dir.appendingPathComponent("photos")
@@ -1094,10 +1090,89 @@ extension AllCoreTests {
             try run("/usr/bin/zip", ["../photos.zip", "p1.txt"], cwd: photos)
             #expect(await state.add(url: dir.appendingPathComponent("photos.zip")).value)
             list.reload()
-            let added = try #require(state.childItems?.first { $0.name == "photos.zip" })
+            return (state, list, try #require(state.childItems?.first { $0.name == "photos.zip" }))
+        }
 
-            #expect(!list.outlineView.isExpandable(added), "a triangle that opens nothing")
-            #expect(list.dropPosition(on: added, at: NSOutlineViewDropOnItemIndex).item == nil, "a file dropped on it is lost")
+        /// #450. An archive added but not saved has a triangle, as one that is
+        /// in the archive, and opens below its row. #440 made it a file like
+        /// any other until it was saved: read from the archive, where it isn't
+        /// yet, it opened to nothing. A save keeps it open.
+        @Test func anUnsavedArchiveOpensOnItsTriangle() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let (state, list, photos) = try await addUnsavedArchive(in: dir)
+            #expect(list.outlineView.isExpandable(photos), "no triangle")
+
+            list.outlineView.expandItem(photos)
+
+            #expect(try await eventually { list.outlineView.isItemExpanded(photos) }, "didn't open: \(state.error ?? "")")
+            #expect(names(list) == ["docs", "photos.zip", "p1.txt", "top.txt", "zeta.txt"], "\(names(list))")
+            #expect(state.selectedItem === state.root, "the window went into it")
+
+            let save = try #require(state.save())
+            await save.value
+            list.reload()
+            #expect(names(list) == ["docs", "photos.zip", "p1.txt", "top.txt", "zeta.txt"], "after the save: \(names(list))")
+        }
+
+        /// #450. A file dropped on it goes into it, whether it is open or still
+        /// closed: it went beside it (#440), and was lost before that. Over its
+        /// row the status bar says so.
+        @Test(arguments: [true, false])
+        func aDropOnAnUnsavedArchiveGoesIntoIt(open: Bool) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let (state, list, photos) = try await addUnsavedArchive(in: dir)
+            if open { try await state.openInPlace(item: photos) }
+            let (_, file) = try drag("dropped.txt", in: dir)
+            let onRow = NSOutlineViewDropOnItemIndex
+
+            let position = list.dropPosition(on: photos, at: onRow)
+            #expect(position.item === photos && position.index == onRow, "the line shows it going beside it")
+            #expect(hover(list, file, over: photos) == .copy)
+            #expect(state.dropHint == .addInto(["photos.zip"]))
+            #expect(drop(list, file, on: photos))
+
+            #expect(try await eventually { state.displayedChildren(of: photos).contains { $0.name == "dropped.txt" } },
+                    "not added into it: \(state.displayedChildren(of: photos).map(\.name))")
+            #expect(state.childItems?.contains { $0.name == "dropped.txt" } == false, "added beside it")
+        }
+
+        /// #450. A link to an archive, added and not saved, is a link: no
+        /// triangle, and a file dropped on it goes beside it. Opened below its
+        /// row it would be another archive's files, which the link doesn't hold.
+        @Test func anUnsavedLinkToAnArchiveHasNoTriangle() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let (state, list, _) = try await addUnsavedArchive(in: dir)
+            let link = dir.appendingPathComponent("link.zip")
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: dir.appendingPathComponent("photos.zip"))
+            #expect(await state.add(url: link).value)
+            list.reload()
+            let item = try #require(state.childItems?.first { $0.name == "link.zip" })
+
+            #expect(!list.outlineView.isExpandable(item), "a triangle")
+            #expect(list.dropPosition(on: item, at: NSOutlineViewDropOnItemIndex).item == nil, "a file dropped on it goes into it")
+        }
+
+        /// #450. One that can't be written, as a rar, takes no file, as one that
+        /// is in the archive: it fades, refuses the drop, and the status bar
+        /// names it.
+        @Test func anUnsavedArchiveThatCantBeWrittenRefusesADrop() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let state = try await openArchive(in: dir)
+            let list = makeList(.window, for: state)
+            #expect(await state.add(url: try copyOfFixture("defaultArchives", "defaultArchive.rar", in: dir)).value)
+            list.reload()
+            let rar = try #require(state.childItems?.first { $0.name == "defaultArchive.rar" })
+            let (_, file) = try drag("dropped.txt", in: dir)
+
+            #expect(list.outlineView.isExpandable(rar), "no triangle")
+            #expect(hover(list, file, over: rar) == [])
+            #expect(state.dropHint == .cantChange("defaultArchive.rar"))
+            #expect(try isFaded(list, rar))
+            #expect(!drop(list, file, on: rar), "dropped into the rar")
         }
 
         /// #251 G2. A file dropped between rows goes into the folder whose rows

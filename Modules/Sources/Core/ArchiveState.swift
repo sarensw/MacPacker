@@ -201,6 +201,8 @@ public class ArchiveState: ObservableObject {
     private let archiveTypeDetector: ArchiveTypeDetector
     
     private var tempDirectories: [URL] = []
+    /// What was added and isn't saved yet is read on disk until it is.
+    private var accessToUnsaved: [Sandbox.HeldAccess] = []
     /// Selections being extracted, which go on behind `isBusy`. Their temp files
     /// must not go away under them.
     private var runningExtractions = 0
@@ -384,6 +386,7 @@ extension ArchiveState {
         self.uncompressedSize = nil
         self.isEncrypted = nil
         self.diff = []
+        self.accessToUnsaved = []
 
         self.root = nil
         // A reopen (e.g. after saving) reloads with fresh UUID-keyed entries.
@@ -829,6 +832,7 @@ extension ArchiveState {
         guard let scan, target === root || entries[target.id] != nil else { return false }
 
         put(scan, under: target)
+        if let access = scan.access { accessToUnsaved.append(access) }
         if let unreadable = scan.unreadable {
             self.error = unreadable
         }
@@ -1772,13 +1776,39 @@ extension ArchiveState {
         cancel: ExtractionCancelFlag? = nil,
         password: String? = nil
     ) async throws {
-        // Extract the item first as we have to either open it in the system
-        // default preview or treat it as an archive
+        // We check by extension here because we don't want to end up
+        // opening files like .xlsx as an archive. An Excel file (or any
+        // other archived file that is basically a .zip file) should be
+        // extracted and treated like an Excel file instead of an archive
+        //
+        // TODO: Add the possibility via right click menu in MacPacker
+        //       to open the file as archive instead.
+        let archiveType = { [self] (url: URL) in
+            let detected = type?.id == "pkg"
+                ? archiveTypeDetector.detect(for: url, considerComposition: true)
+                : archiveTypeDetector.detectByExtension(for: url, considerComposition: true)
+            return detected.map(\.type.id)
+        }
+
         let passwordResolver = makePasswordResolver(asking: asking)
+        let tempDirs = ExtractionTempDirectories()
         let archiveExtractor = ArchiveExtractor(
             archiveEngineSelector: self.effectiveEngineSelector,
-            passwordResolver: passwordResolver
+            passwordResolver: passwordResolver,
+            onTempDirectoryCreated: { tempDirs.add($0) }
         )
+
+        // Added but not saved yet: an archive opens from a copy, as one in the
+        // archive does from what it is unpacked to, so that what is changed in
+        // it later is not changed on disk. Any other file is where it is.
+        if let disk = item.diskURL, item.isUnsavedLink || archiveType(disk) == nil {
+            try await archiveExtractor.requireOnDisk(disk)
+            if navigating { openFileExternally(disk) }
+            return
+        }
+
+        // Extract the item first as we have to either open it in the system
+        // default preview or treat it as an archive
         let batchResolver = ArchiveBatchResolver()
         guard let batch = try batchResolver.resolveBatches(for: [item], in: entries, using: self.effectiveEngineSelector).first else {
             throw ArchiveError.extractionFailed("Could not resolve batch for extraction")
@@ -1788,10 +1818,17 @@ extension ArchiveState {
         if let cancel {
             stopWhenCancelled = { _, _ in !cancel.isCancelled }
         }
-        let archiveExtractionResult = try await archiveExtractor.extract(
-            batch: batch,
-            onProgress: stopWhenCancelled
-        )
+        let archiveExtractionResult: SingleExtractionResult
+        do {
+            archiveExtractionResult = try await archiveExtractor.extract(
+                batch: batch,
+                onProgress: stopWhenCancelled
+            )
+        } catch {
+            // stopped, or failed: what there is of it goes now
+            await CacheCleaner().remove(tempDirs.all)
+            throw error
+        }
         let tempDir = archiveExtractionResult.tempDir
         let tempUrl = archiveExtractionResult.url
             
@@ -1801,28 +1838,14 @@ extension ArchiveState {
             throw CancellationError()
         }
         if let password { passwords[tempUrl] = password }
-        // We check by extension here because we don't want to end up
-        // opening files like .xlsx as an archive. An Excel file (or any
-        // other archived file that is basically a .zip file) should be
-        // extracted and treated like an Excel file instead of an archive
-        //
-        // TODO: Add the possibility via right click menu in MacPacker
-        //       to open the file as archive instead.
-        var detectUsingExtensionOnly = true
-        if self.type?.id == "pkg" {
-            detectUsingExtensionOnly = false
-        }
-        
-        if let detectionResult = (detectUsingExtensionOnly
-            ? archiveTypeDetector.detectByExtension(for: tempUrl, considerComposition: true)
-            : archiveTypeDetector.detect(for: tempUrl, considerComposition: true)),
-           let engine = effectiveEngineSelector.engine(for: detectionResult.type.id) {
+
+        if let typeId = archiveType(tempUrl), let engine = effectiveEngineSelector.engine(for: typeId) {
             
             // set the services required for this nested archive
             if navigating { clearSearch() }
             item.set(
                 url: tempUrl,
-                typeId: detectionResult.type.id
+                typeId: typeId
             )
 
             // nested archive is extracted > time to parse its hierarchy
@@ -2331,7 +2354,11 @@ extension ArchiveState {
         let batchResolver = ArchiveBatchResolver()
         Task {
             do {
-                if
+                // added but not saved yet, it is shown from where it is on disk
+                if let disk = self.selectedItems.first?.diskURL {
+                    try await extractor.requireOnDisk(disk)
+                    self.previewItemUrl = disk
+                } else if
                     let selectedItem = self.selectedItems.first,
                     let batch = try batchResolver.resolveBatches(
                         for: [selectedItem],
@@ -2361,9 +2388,10 @@ extension ArchiveState {
         }
     }
     
-    /// Writes each archive opened within this one that has changes into a new
-    /// file, the deepest first; each such file then takes the place of its
-    /// entry in the archive around it (#251 G5). Returns this archive's changes
+    /// Writes the changes of each archive opened within this one into a copy of
+    /// it, the deepest first; each such copy then takes the place of its entry
+    /// in the archive around it (#251 G5), or of the file added, which stays as
+    /// it is, when it isn't saved yet (#450). Returns this archive's changes
     /// with those replacements. What is pending stays as it is until the whole
     /// save has gone through: a failure anywhere leaves it to be saved again.
     private func writeBackNestedArchives(into scratch: URL, cancel: ExtractionCancelFlag?) async throws -> [ArchiveUpdateItem] {
@@ -2371,12 +2399,11 @@ extension ArchiveState {
         var own = diff
         let depth = { [self] (id: UUID) in entries[id].map { pathUp(from: $0).count } ?? 0 }
         while let id = nested.keys.max(by: { depth($0) < depth($1) }), let changes = nested.removeValue(forKey: id) {
-            guard let inner = entries[id], let source = inner.url, let index = inner.index, let path = inner.virtualPath else {
+            guard let inner = entries[id], let source = inner.url, let path = inner.virtualPath else {
                 throw ArchiveError.saveRefused("An archive inside this one could not be written back.")
             }
             // a folder each: two archives inside can share a name
             let folder = scratch.appendingPathComponent(UUID().uuidString)
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let written = folder.appendingPathComponent(source.lastPathComponent)
             let saver = ArchiveSaver(
                 source: source,
@@ -2396,13 +2423,17 @@ extension ArchiveState {
             _ = try await saver.save()
             log.notice("Archive inside written back", context: ["name": inner.name, "changes": "\(changes.count)"])
 
-            // in the archive around it, the written file in place of its entry
-            let replacement: [ArchiveUpdateItem] = [.remove(sourceIndex: index), .addFile(archivePath: path, diskPath: written)]
-            if let around = inner.parent.flatMap({ entries[$0] }).flatMap(archive(holding:)) {
-                nested[around.id, default: []] += replacement
+            // in the archive around it, the written file in place of its entry,
+            // or of the file added
+            let around = inner.parent.flatMap { entries[$0] }.flatMap(archive(holding:))
+            var changesAround = around.map { nested[$0.id] ?? [] } ?? own
+            if let index = inner.index {
+                changesAround.append(.remove(sourceIndex: index))
             } else {
-                own += replacement
+                changesAround.removeAll { $0.addedPath == path }
             }
+            changesAround.append(.addFile(archivePath: path, diskPath: written))
+            if let around { nested[around.id] = changesAround } else { own = changesAround }
         }
         return own
     }

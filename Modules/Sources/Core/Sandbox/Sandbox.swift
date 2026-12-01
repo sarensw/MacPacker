@@ -91,6 +91,32 @@ public nonisolated final class Sandbox: Sendable {
         sandbox.getSecurityUrl(url: url, in: store)
     }
 
+    /// The stored grants that cover `folders`, each of them once.
+    static func grants(for folders: [URL], in store: UserDefaults) -> [URL] {
+        var grants: [URL] = []
+        // looked up once for all it covers: each lookup asks another process
+        for folder in Set(folders) where !grants.contains(where: { FolderAccess.isInside(folder, $0) }) {
+            if let grant = securityScopedURL(for: folder, in: store) { grants.append(grant) }
+        }
+        return grants
+    }
+
+    /// Access to folders through the grants stored for them, until this is let
+    /// go: for files that are read again later, and by others, as Quick Look and
+    /// the app a file opens in read the one they are handed.
+    final class HeldAccess: Sendable {
+        private let grants: [URL]
+
+        init(to folders: [URL]) {
+            grants = Sandbox.grants(for: folders, in: store)
+                .filter { $0.startAccessingSecurityScopedResource() }
+        }
+
+        deinit {
+            for grant in grants { grant.stopAccessingSecurityScopedResource() }
+        }
+    }
+
     private func getSecurityUrl(url: URL, in store: UserDefaults = Sandbox.store) -> URL? {
         var securityUrl: URL? = nil
         autoreleasepool {

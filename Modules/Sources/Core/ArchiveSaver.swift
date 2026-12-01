@@ -38,6 +38,8 @@ final actor ArchiveSaver {
     private let options: CompressionOptions
     /// A Save As writes every entry again with `options`, onto the source's own
     /// file too. A Save updates the archive in place: what it keeps stays as is.
+    /// Into another file, it updates a copy it makes there: an archive inside is
+    /// saved that way, as it would be in a window of its own.
     private let isSaveAs: Bool
     /// The source's password, when it is known already.
     private let sourcePassword: String?
@@ -108,13 +110,33 @@ final actor ArchiveSaver {
             "format": options.format.rawValue,
             "excludeMacData": "\(options.excludeMacData)"
         ])
+        let copyMode = try await copySource()
         let password = try await write(prompts: 0, sourcePassword: sourcePassword)
+        if let copyMode { chmod(target.path, copyMode) }
         let written = (options.volumeSize ?? 0) > 0
             ? target.deletingLastPathComponent().appendingPathComponent(target.lastPathComponent + ".001")
             : target
         // the password just set for it, or else the source's, which a copy or an
         // update keeps
         return Saved(url: written, password: options.password ?? password)
+    }
+
+    /// For a Save into another file: puts a copy of the source there, not of a
+    /// link to it. A read-only source's copy can be written.
+    ///
+    /// - Returns: the permissions the copy gets back once it is written; `nil`
+    ///   when there is no copy
+    private func copySource() async throws -> mode_t? {
+        guard let source, !isSaveAs, source.standardizedFileURL != target.standardizedFileURL else { return nil }
+        return try await runBlocking { [target] in
+            let fm = FileManager.default
+            try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try fm.copyItem(at: source.resolvingSymlinksInPath(), to: target)
+            var status = stat()
+            lstat(target.path, &status)
+            chmod(target.path, status.st_mode | S_IWUSR)
+            return status.st_mode
+        }
     }
 
     /// Writes, and writes again after each answer while the source's password is
@@ -175,12 +197,14 @@ final actor ArchiveSaver {
         }
         defer { for f in accessedFiles { f.stopAccessingSecurityScopedResource() } }
 
-        let (source, target, items, options, rewrite) = (source, target, items, options, isSaveAs)
+        // a Save updates what it writes to: the source, or its copy
+        let updated = isSaveAs || source == nil ? source : target
+        let (target, items, options, rewrite) = (target, items, options, isSaveAs)
         let sourceNameEncoding = sourceNameEncoding
         let progress = progressHandler()
         let work: @Sendable () throws -> Void = {
             try SevenZipArchive.writeArchive(
-                source: source,
+                source: updated,
                 destination: target,
                 items: items,
                 options: options,
