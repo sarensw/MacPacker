@@ -153,18 +153,18 @@ extension AllCoreTests {
         }
 
         /// #450. A double click on a file added but not saved opens that file in
-        /// its app.
-        @Test(arguments: Window.allCases)
-        func aDoubleClickOpensAnUnsavedFile(in window: Window) async throws {
+        /// its app, also when its name doesn't say what it is.
+        @Test(arguments: Window.allCases, ["notes.txt", "notes"])
+        func aDoubleClickOpensAnUnsavedFile(in window: Window, _ name: String) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let state = try await open(window, in: dir)
             var opened: [URL] = []
             state.openFileExternally = { opened.append($0) }
-            let notes = try write("notes", to: "notes.txt", in: dir)
+            let notes = try write("notes", to: name, in: dir)
             #expect(await state.add(url: notes).value)
 
-            try await state.openAsync(item: try row("notes.txt", in: state))
+            try await state.openAsync(item: try row(name, in: state))
 
             #expect(opened.count == 1 && samePlace(opened.first, notes), "opened \(opened.map(\.path))")
             #expect(state.selectedItem === state.root, "the window left its folder")
@@ -291,15 +291,17 @@ extension AllCoreTests {
             #expect(!state.canChange(item))
         }
 
-        /// #450. A double click on it goes into it, as into an archive inside.
-        @Test func aDoubleClickGoesIntoAnUnsavedArchive() async throws {
+        /// #450. A double click on it goes into it, as into an archive inside,
+        /// whether its name says that it is one or its bytes do.
+        @Test(arguments: ["photos.zip", "photos"])
+        func aDoubleClickGoesIntoAnUnsavedArchive(_ name: String) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let state = try await open(.opened, in: dir)
             var opened: [URL] = []
             state.openFileExternally = { opened.append($0) }
-            #expect(await state.add(url: try archive("photos.zip", of: ["p1.txt"], in: dir)).value)
-            let item = try row("photos.zip", in: state)
+            #expect(await state.add(url: try archive(name, of: ["p1.txt"], in: dir)).value)
+            let item = try row(name, in: state)
 
             try await state.openAsync(item: item)
 

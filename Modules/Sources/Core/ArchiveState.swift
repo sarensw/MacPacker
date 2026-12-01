@@ -1781,10 +1781,13 @@ extension ArchiveState {
         // other archived file that is basically a .zip file) should be
         // extracted and treated like an Excel file instead of an archive
         //
+        // A name without an extension doesn't say what a file is, so its bytes
+        // do: what an installer package installs is an archive, `Payload`.
+        //
         // TODO: Add the possibility via right click menu in MacPacker
         //       to open the file as archive instead.
         let archiveType = { [self] (url: URL) in
-            let detected = type?.id == "pkg"
+            let detected = url.pathExtension.isEmpty
                 ? archiveTypeDetector.detect(for: url, considerComposition: true)
                 : archiveTypeDetector.detectByExtension(for: url, considerComposition: true)
             return detected.map(\.type.id)
