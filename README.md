@@ -37,12 +37,12 @@ MacPacker is a free and open source archive manager for macOS. It opens 40+ arch
 
 ## Features
 
-- **Peek inside** — Browse the full contents of any archive without extracting a single byte.
+- **Peek inside** — Browse the full contents of any archive as a tree, without extracting a single byte.
 - **Nested archives** — Archives inside archives? Drill in seamlessly, in the app and in Quick Look, with no intermediate extractions.
 - **Selective extraction** — Drag out exactly the files you need. No more 2 GB extractions for one config file.
 - **Smart extraction** — Several top-level items land in a folder named after the archive; a single folder never ends up nested inside another. Optionally, opening an archive extracts it right away.
 - **Create archives** — Compress to ZIP or 7z from the Quick Compress window or straight from Finder, with a password (AES-256) if you like.
-- **Edit & save** — Add, replace, and delete files in ZIP and 7z archives, then save in place.
+- **Edit & save** — Add, replace, and delete files in ZIP and 7z archives, nested ones included, then save in place.
 - **Test archives** — Check an archive for damage without extracting it.
 - **Split archives** — Open multi-volume ZIP and 7z archives, and split new ones into volumes.
 - **Quick Look** — Preview archive contents straight from Finder with the spacebar, comic book archives (cbz, cbr) included.
