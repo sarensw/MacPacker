@@ -162,7 +162,7 @@ Pull requests may need rework or some wait time before they can be merged. Openi
 
 ## Roadmap
 
-- [ ] Tree view of an archive's contents ([#251](https://github.com/sarensw/MacPacker/issues/251))
+- [x] Tree view of an archive's contents ([#251](https://github.com/sarensw/MacPacker/issues/251))
 - [ ] Edit a file in an archive with any app and save it back ([#157](https://github.com/sarensw/MacPacker/issues/157))
 - [ ] Checksums for files ([#233](https://github.com/sarensw/MacPacker/issues/233))
 - [ ] Choose what happens when an extracted file already exists ([#140](https://github.com/sarensw/MacPacker/issues/140))
