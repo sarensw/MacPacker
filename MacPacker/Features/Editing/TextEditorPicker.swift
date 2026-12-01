@@ -22,7 +22,7 @@ struct TextEditorPicker: View {
             chosen: chosen.isEmpty ? nil : chosen,
             systemDefault: TextEditorApps.systemDefault,
             isInstalled: TextEditorApps.isInstalled)
-        Picker(selection: Binding(get: { TextEditorApps.current(chosen: chosen) }, set: pick)) {
+        Picker(selection: Binding(get: { TextEditorApps.current(chosen: chosen) }, set: { pick($0) })) {
             ForEach(listed, id: \.self) { id in
                 Text(verbatim: TextEditorApps.name(of: id)).tag(id)
             }
