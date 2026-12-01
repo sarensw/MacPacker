@@ -1111,7 +1111,10 @@ extension AllCoreTests {
 
             let save = try #require(state.save())
             await save.value
+            #expect(state.saveError == nil && state.rereadsAfterSave == 1, "\(state.saveError ?? "not read anew")")
             list.reload()
+            let reread = try #require(state.childItems?.first { $0.name == "photos.zip" })
+            #expect(reread !== photos && list.outlineView.isItemExpanded(reread), "closed after the save")
             #expect(names(list) == ["docs", "photos.zip", "p1.txt", "top.txt", "zeta.txt"], "after the save: \(names(list))")
         }
 

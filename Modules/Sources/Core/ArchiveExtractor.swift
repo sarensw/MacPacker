@@ -173,6 +173,7 @@ final actor ArchiveExtractor {
             let total = items.reduce(0) { $0 + size($1) }
             var copied: Int64 = 0
             var urls = extracted
+            var folders: [(source: URL, url: URL)] = []
 
             // Its folder first, whichever of the two comes first. One the archive
             // has no entry for is made too, when nothing of it came out of there.
@@ -183,22 +184,22 @@ final actor ArchiveExtractor {
                     component: SmartExtraction.freeName(item.name, in: folder, isDirectory: item.isFolder))
                 if item.isFolder {
                     try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+                    if let source = item.diskURL { folders.append((source, url)) }
+                } else if let source = item.diskURL {
+                    try Self.copy(source, to: url) { [copied] in onProgress?(copied + $0, total) ?? true }
                 }
-                if let source = item.diskURL {
-                    if item.isFolder {
-                        // its tags, and the flag that gives it an icon of its own
-                        copyfile(source.path, url.path, nil, copyfile_flags_t(COPYFILE_XATTR))
-                    } else {
-                        try Self.copy(source, to: url) { [copied] in onProgress?(copied + $0, total) ?? true }
-                    }
-                    copied += size(item)
-                }
+                copied += size(item)
                 urls[item.id] = url
                 return url
             }
 
             for item in items where item.diskURL != nil {
                 _ = try place(item)
+            }
+            // Once they hold what they do, which changes a folder's date: that,
+            // permissions, tags, and the flag that gives one an icon of its own.
+            for folder in folders {
+                try Self.copy(folder.source, to: folder.url, flags: COPYFILE_STAT | COPYFILE_XATTR) { _ in true }
             }
             return urls
         }
@@ -208,8 +209,8 @@ final actor ArchiveExtractor {
     /// link it is.
     ///
     /// - Parameters:
-    ///   - flags: how `copyfile` copies: a test has it copy byte by byte, as from
-    ///     another volume
+    ///   - flags: what `copyfile` copies: of a folder, all but what it holds. A
+    ///     test has it copy byte by byte, as from another volume.
     ///   - goesOn: asked before and during the copy, with the bytes copied so
     ///     far. Once it says no, the copy stops and nothing is left of it.
     static func copy(
@@ -237,13 +238,13 @@ final actor ArchiveExtractor {
                 "\(source.lastPathComponent) could not be copied: \(String(cString: strerror(failure)))")
         }
 
-        // A file locked in Finder: locked as well, the copy could be neither
-        // moved into place nor deleted.
+        // Locked in Finder, or a folder nothing can be put into: as it is, the
+        // copy could be neither moved into place nor deleted.
         var status = stat()
+        guard lstat(target.path, &status) == 0 else { return }
         let locks = UInt32(UF_IMMUTABLE | UF_APPEND)
-        if lstat(target.path, &status) == 0, status.st_flags & locks != 0 {
-            lchflags(target.path, status.st_flags & ~locks)
-        }
+        if status.st_flags & locks != 0 { lchflags(target.path, status.st_flags & ~locks) }
+        if status.st_mode & S_IFMT == S_IFDIR { chmod(target.path, status.st_mode | S_IRWXU) }
     }
 
     /// Extracts a single item from a resolved batch through a temp directory,

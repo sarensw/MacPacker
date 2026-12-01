@@ -585,6 +585,8 @@ extension AllCoreTests {
             opened.open(url: saved)
             try await opened.openTask?.value
             #expect(opened.childItems?.contains { $0.name == "dropped.txt" } == true, "\(opened.childItems?.map(\.name) ?? [])")
+            let entries = try SevenZipArchive(url: saved, password: "password").entries
+            #expect(entries.first { $0.path == "dropped.txt" }?.isEncrypted == true, "what was added is not encrypted")
             let locked = makeState()
             locked.passwordProvider = { _ in nil }
             locked.open(url: saved)
@@ -708,7 +710,7 @@ extension AllCoreTests {
             let folders = { Set((try? FileManager.default.contentsOfDirectory(atPath: CacheCleaner.launchFolder.path)) ?? []) }
             let before = folders()
 
-            await #expect(throws: (any Error).self) {
+            await #expect(throws: CancellationError.self) {
                 try await state.openInPlace(item: item, askingForPassword: false, cancel: movedOn)
             }
             #expect(item.children == nil && item.url == nil, "opened though it was stopped")
@@ -913,12 +915,20 @@ extension AllCoreTests {
             let items = try ["a.txt", "b.txt"].map { try row($0, in: state) }
             let batches = try ArchiveBatchResolver().resolveBatches(
                 for: items, in: state.entries, using: ArchiveEngineSelector7zip())
-            let extractor = ArchiveExtractor(archiveEngineSelector: ArchiveEngineSelector7zip(), passwordResolver: { _ in nil })
+            let folders = ExtractionTempDirectories()
+            defer { for folder in folders.all { try? FileManager.default.removeItem(at: folder) } }
+            let extractor = ArchiveExtractor(
+                archiveEngineSelector: ArchiveEngineSelector7zip(),
+                passwordResolver: { _ in nil },
+                onTempDirectoryCreated: { folders.add($0) })
 
             let reports = Reports(stopAfter: .max)
             let result = try await extractor.extract(batches: batches, onProgress: reports.take)
             #expect(result.urls.count == 2)
-            #expect(reports.taken.map(\.completed) == [0, 5] && reports.taken.allSatisfy { $0.total == 8 }, "\(reports.taken)")
+            // a byte copy would report more in between
+            let completed = reports.taken.map(\.completed)
+            #expect(completed.first == 0 && completed.contains(5) && completed == completed.sorted(), "\(completed)")
+            #expect(reports.taken.allSatisfy { $0.total == 8 }, "\(reports.taken)")
 
             let stopped = Reports(stopAfter: 1)
             await #expect(throws: CancellationError.self) {
@@ -969,6 +979,67 @@ extension AllCoreTests {
             #expect(try text(out.appendingPathComponent("notes.txt")) == "notes")
             #expect(try Data(contentsOf: out.appendingPathComponent("photos.zip")) == Data(contentsOf: photos))
             #expect(try text(notes) == "notes", "the file added was moved")
+        }
+
+        /// #450. An unsaved folder comes out with the permissions and the date it
+        /// has: with those of a new folder, others could look into a private one.
+        /// One nothing can be put into, or locked in Finder, comes out as one its
+        /// owner can change: as it was, it could not be moved into place.
+        @Test func aFolderComesOutWithItsPermissionsAndItsDate() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let state = try await open(.opened, in: dir)
+            let paths = ["private", "private/sealed", "private/locked", "sealed"]
+            for path in paths { try write("inside", to: "\(path)/inside.txt", in: dir) }
+            let date = Date(timeIntervalSince1970: 1_000_000_000)
+            for (path, mode) in zip(paths.reversed(), [0o555, 0o750, 0o555, 0o700]) {
+                try FileManager.default.setAttributes(
+                    [.modificationDate: date, .posixPermissions: mode], ofItemAtPath: dir.appendingPathComponent(path).path)
+            }
+            let locked = dir.appendingPathComponent("private/locked")
+            #expect(chflags(locked.path, UInt32(UF_IMMUTABLE)) == 0)
+            defer {
+                chflags(locked.path, 0)
+                // the sealed ones can't be deleted with what they hold
+                for path in paths { chmod(dir.appendingPathComponent(path).path, 0o700) }
+            }
+            #expect(await state.add(urls: ["private", "sealed"].map { dir.appendingPathComponent($0) }).value)
+
+            let out = try await extract(
+                [try row("private", in: state), try #require(state.childItems?.first { $0.name == "sealed" })], from: state, in: dir)
+
+            for (path, mode) in zip(paths, [0o700, 0o755, 0o750, 0o755]) {
+                let attributes = try FileManager.default.attributesOfItem(atPath: out.appendingPathComponent(path).path)
+                #expect(attributes[.posixPermissions] as? Int == mode, "\(path): \(attributes[.posixPermissions] ?? "")")
+                #expect(attributes[.modificationDate] as? Date == date, "\(path): \(attributes[.modificationDate] ?? "")")
+                #expect(attributes[.immutable] as? Bool == false, "\(path) is locked")
+                #expect(try text(out.appendingPathComponent("\(path)/inside.txt")) == "inside")
+            }
+        }
+
+        /// #450. An unsaved folder that is gone fails the extraction too: it
+        /// came out empty, under the name of the one that is gone.
+        @Test func extractingAnUnsavedFolderGoneFromDiskSaysSo() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let state = try await open(.opened, in: dir)
+            let empty = dir.appendingPathComponent("empty")
+            try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
+            #expect(await state.add(url: empty).value)
+            try FileManager.default.removeItem(at: empty)
+            let out = dir.appendingPathComponent("out")
+            try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+
+            state.extract(items: [try row("empty", in: state)], to: out, smart: false)
+
+            #expect(try await eventually { state.progressCenter.jobs.allSatisfy(\.isFinished) })
+            guard case .failed(let message) = state.progressCenter.jobs.last?.state else {
+                Issue.record("ended as \(String(describing: state.progressCenter.jobs.last?.state))")
+                return
+            }
+            #expect(message.contains("empty"), "\(message)")
+            let left = try tree(out)
+            #expect(left.isEmpty, "came out all the same: \(left)")
         }
 
         /// #450. A link added comes out as the link it is, and a folder with
