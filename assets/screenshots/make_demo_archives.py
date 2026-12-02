@@ -181,7 +181,7 @@ def stage(relative_path: str) -> None:
     if keep(path):
         return
     if not os.path.exists(source):
-        print(f"skip   {name} (no {relative_path} — run `git submodule update --init`)")
+        print(f"skip   {name} (no {relative_path} — run `git submodule update --init --checkout Modules/Tests/CoreTests/TestArchives`)")
         return
     shutil.copy2(source, path)
     print(f"copied {name} ({os.path.getsize(path) // 1024} KB)")

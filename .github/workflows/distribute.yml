@@ -1,4 +1,4 @@
-# ── Per-app distribute shell (workflows-apple v0.6.8, product-file model) ─────
+# ── Per-app distribute shell (workflows-apple v0.6.13, product-file model) ────
 # Fires on push to main. The orchestrator discovers Config/products/*.json and
 # builds each product whose OWN file changed and whose version is still
 # unreleased: Direct to the Sparkle beta feed (primary MacPacker → bare
@@ -34,7 +34,7 @@ jobs:
     # Make sure this job only runs in our own repo, not any fork repo. A manual
     # run from any branch but main would publish that branch as a beta.
     if: github.repository == 'sarensw/MacPacker' && github.ref == 'refs/heads/main'
-    uses: LeanBytes/workflows-apple/.github/workflows/distribute.yml@v0.6.8
+    uses: LeanBytes/workflows-apple/.github/workflows/distribute.yml@v0.6.13
     secrets:
       DEVELOPER_ID_P12_BASE64:        ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
       DEVELOPER_ID_PASSWORD:          ${{ secrets.DEVELOPER_ID_PASSWORD }}
@@ -49,6 +49,8 @@ jobs:
       AWS_ACCESS_KEY_ID:              ${{ secrets.AWS_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY:          ${{ secrets.AWS_SECRET_ACCESS_KEY }}
       SPARKLE_ED_PRIVATE_KEY:         ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+      # The private test archives (`update = none` in .gitmodules).
+      SUBMODULES_TOKEN:               ${{ secrets.SUBMODULES_TOKEN }}
       # The run-tests gate files a ticket when the suite fails.
       JIRA_API_TOKEN:                 ${{ secrets.JIRA_API_TOKEN }}
     with:
