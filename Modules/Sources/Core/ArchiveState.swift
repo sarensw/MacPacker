@@ -1122,6 +1122,17 @@ extension ArchiveState {
     /// Whether there are unsaved changes (pending additions/removals).
     public var hasPendingChanges: Bool { !diff.isEmpty || nestedDiffs.values.contains { !$0.isEmpty } }
 
+    /// What is on its way into the pending changes: a save in an editor not
+    /// taken back yet, which this takes back now, and files still being read.
+    ///
+    /// - Returns: a task that ends once they are in, nil if nothing is on its way.
+    public func settleChanges() -> Task<Void, Never>? {
+        takeBackEdits()
+        // the adds run in turn: the last one is over once all are
+        guard pendingAdds > 0, let addTask else { return nil }
+        return Task { _ = await addTask.value }
+    }
+
     /// `hasPendingChanges` as it changes, from the values published: a
     /// subscriber reading the property instead would see the one before.
     public var pendingChangesPublisher: AnyPublisher<Bool, Never> {
@@ -1305,6 +1316,7 @@ extension ArchiveState {
         let scratch = scratchDirectory.appendingPathComponent("written-\(UUID().uuidString)")
         return Task {
             defer { try? FileManager.default.removeItem(at: scratch) }
+            let outcome: SaveOutcome
             do {
                 let items = try await writeBackNestedArchives(into: scratch, cancel: cancel)
                 let saved = try await makeSaver(items).save()
@@ -1364,10 +1376,7 @@ extension ArchiveState {
                 rereadsAfterSave += 1
                 isReloadNeeded = true
                 self.isSaving = false
-                // saved in the editor meanwhile, and left alone until here: a
-                // window that closes after its save would drop it
-                _ = await takeBackEdits()?.value
-                return .written
+                outcome = .written
             } catch SevenZipError.cancelled {
                 // Stopped on request, and nothing half-written is left behind:
                 // not a failure, and what was pending still is.
@@ -1377,7 +1386,7 @@ extension ArchiveState {
                 self.progress = nil
                 updateStatusText(nil)
                 updateStatus(.done)
-                return .cancelled
+                outcome = .cancelled
             } catch {
                 log.error("Archive save failed", context: [
                     "target": target.lastPathComponent,
@@ -1390,8 +1399,12 @@ extension ArchiveState {
                 self.progress = nil
                 updateStatusText(nil)
                 updateStatus(.done)
-                return .failed
+                outcome = .failed
             }
+            // saved in the editor meanwhile, and left alone until here, written
+            // or not: a window that closes after its save would drop it
+            _ = await takeBackEdits()?.value
+            return outcome
         }
     }
     

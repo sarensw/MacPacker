@@ -166,6 +166,50 @@ extension AllCoreTests {
             #expect(try content(of: "notes.txt", in: archive, dir) == "again\n")
         }
 
+        /// The same when the write fails: the list shows what the editor saved,
+        /// not what it saved before.
+        @Test func aSaveInTheEditorDuringAFailedSaveIsBackWhenItIsOver() async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let archive = try makeArchive(.zip, in: dir)
+            let (state, handed) = try await open(archive)
+            let copy = try await edit("notes.txt", in: state, handed)
+            try saveInEditor("first\n", into: copy)
+            _ = await state.takeBackEdits()?.value
+            // changed by another app: the write is refused
+            try run("/usr/bin/zip", ["-d", archive.path, "config/settings.ini"])
+
+            let saving = state.save()
+            try saveInEditor("second, longer\n", into: copy)
+            await saving?.value
+
+            #expect(state.saveError != nil)
+            #expect(item("notes.txt", in: state)?.uncompressedSize == "second, longer\n".utf8.count)
+        }
+
+        /// Closing right after a save in the editor: what the window asks about
+        /// is in once `settleChanges` is over, the watcher's take-back under
+        /// way or not started yet. Decided before, it closed without a word.
+        @Test(arguments: [true, false])
+        func aCloseRightAfterASaveInTheEditorWaitsForIt(takeBackUnderWay: Bool) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let (state, handed) = try await open(try makeArchive(.zip, in: dir))
+            let copy = try await edit("notes.txt", in: state, handed)
+            #expect(state.settleChanges() == nil)
+
+            try saveInEditor("changed\n", into: copy)
+            if takeBackUnderWay { state.takeBackEdits() }
+            #expect(!state.hasPendingChanges)
+
+            let settling = state.settleChanges()
+            #expect(settling != nil)
+            await settling?.value
+            #expect(state.hasPendingChanges)
+            // the window asks again then: nothing more to wait for
+            #expect(state.settleChanges() == nil)
+        }
+
         /// The editor keeps the file open after the archive is saved, and what
         /// it saves next comes back too.
         @Test func theCopyOutlivesASave() async throws {
