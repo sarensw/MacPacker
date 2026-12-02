@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   discord:
-    if: github.repository == 'sarensw/MacPacker' && github.event.workflow_run.conclusion == 'success'
+    if: github.repository == 'MacPacker/MacPacker' && github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Post the release notes to Discord

@@ -8,7 +8,7 @@
 # The GH Release comes before the appcast, because new Sparkle items download
 # from it. If a run fails after the release exists, re-run the failed job.
 #
-# Cross-account (sarensw/MacPacker → LeanBytes/workflows-apple): `secrets: inherit`
+# Cross-account (MacPacker/MacPacker → LeanBytes/workflows-apple): `secrets: inherit`
 # forwards nothing across accounts, so the map stays explicit. No JIRA_API_TOKEN
 # here — the release orchestrator does not declare it (passing an undeclared
 # secret is a hard workflow error) and release runs no tests.
@@ -30,7 +30,7 @@ permissions:
 jobs:
   release:
     # Make sure the release job only runs in our own repo, not any fork repo.
-    if: github.repository == 'sarensw/MacPacker'
+    if: github.repository == 'MacPacker/MacPacker'
     uses: LeanBytes/workflows-apple/.github/workflows/distribute-release.yml@v0.6.13
     secrets:
       DEVELOPER_ID_P12_BASE64:        ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
