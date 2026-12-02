@@ -1,6 +1,10 @@
+# Private, so `update = none`: a clone or a fork PR without access skips it.
+# CI fetches it with SUBMODULES_TOKEN; locally:
+#   git submodule update --init --checkout Modules/Tests/CoreTests/TestArchives
 [submodule "Modules/Tests/CoreTests/TestArchives"]
 	path = Modules/Tests/CoreTests/TestArchives
-	url = https://github.com/sarensw/MacPacker-TestArchives.git
+	url = https://github.com/MacPacker/MacPacker-TestArchives.git
+	update = none
 [submodule "Modules/Sources/CSevenZip/vendor/7zip"]
 	path = Modules/Sources/CSevenZip/vendor/7zip
 	url = https://github.com/ip7z/7zip
