@@ -72,6 +72,24 @@ extension AllCoreTests {
                     "a new file by that name")
         }
 
+        /// #450. Files added from several folders are read through the grants
+        /// that cover those, each found once, however many folders it covers.
+        @Test func theGrantsOfSeveralFoldersAreFoundOnceEach() throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let (store, discard) = try makeStore()
+            defer { discard() }
+            let folders = ["Work", "Work/a", "Work/b/c", "Other", "None"].map { dir.appendingPathComponent($0, isDirectory: true) }
+            for folder in folders { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+            for granted in ["Work", "Other"] { Sandbox.storeBookmark(url: dir.appendingPathComponent(granted, isDirectory: true), in: store) }
+
+            let grants = Sandbox.grants(for: folders + folders, in: store)
+
+            #expect(Set(grants.map(place)) == Set([place(folders[0]), place(folders[3])]))
+            #expect(grants.count == 2, "\(grants)")
+            #expect(Sandbox.grants(for: [folders[4]], in: store).isEmpty, "a grant for a folder that has none")
+        }
+
         /// With no grant above it, such a path has none at all — and the folder
         /// is asked for again, rather than passing for covered.
         @Test func aBookmarkThatLeftWithItsFileIsNoGrantForItsOldPath() throws {

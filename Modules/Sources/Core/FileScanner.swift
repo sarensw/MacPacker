@@ -30,6 +30,8 @@ struct FileScan: Sendable {
     /// Why a folder was left out, and with it all it holds; `nil` when
     /// everything could be read.
     var unreadable: String?
+    /// Access to what was read, for as long as it is added and not saved.
+    var access: Sandbox.HeldAccess?
 }
 
 /// Off the main actor, like the loader, the extractor and the saver: a folder
@@ -46,22 +48,16 @@ final actor FileScanner {
     /// - Throws: `CancellationError` once `cancel` is set.
     func scan(_ urls: [URL], under base: String, cancel: ExtractionCancelFlag) async throws -> FileScan {
         try await runBlocking {
+            let found = urls.map { (url: $0, status: Self.status(of: $0)) }
             var scan = FileScan()
-            for url in urls {
-                let status = Self.status(of: url)
-                let archivePath = base + url.lastPathComponent
-                if status?.isFolder == true {
-                    // Reading a folder needs a stored grant's scope held: unlike
-                    // a drop or a panel, a grant reused from storage gives no
-                    // access outside it (#278). Only a folder: what there is to
-                    // know about a file is readable without, and looking the
-                    // grant up is a trip to another process for each one.
-                    try Sandbox.accessSync(url: url) {
-                        try Self.read(url, status, as: archivePath, in: nil, into: &scan, cancel: cancel)
-                    }
-                } else {
-                    try Self.read(url, status, as: archivePath, in: nil, into: &scan, cancel: cancel)
-                }
+            // Unlike a drop or a panel, a grant reused from storage gives access
+            // only while it is held: to read a folder here (#278), and later to
+            // show a file, open it and save it (#450).
+            scan.access = Sandbox.HeldAccess(to: found.map {
+                FolderAccess.folder(for: $0.url, isDirectory: $0.status?.isFolder == true)
+            })
+            for (url, status) in found {
+                try Self.read(url, status, as: base + url.lastPathComponent, in: nil, into: &scan, cancel: cancel)
             }
             return scan
         }
@@ -115,7 +111,9 @@ final actor FileScanner {
                     - Date.timeIntervalBetween1970AndReferenceDate
                     + 1.0e-9 * TimeInterval($0.st_mtimespec.tv_nsec))
             },
-            posixPermissions: status.map { Int($0.st_mode & ~S_IFMT) })
+            posixPermissions: status.map { Int($0.st_mode & ~S_IFMT) },
+            diskURL: url,
+            isUnsavedLink: status?.isLink == true)
         if let parent {
             scan.entries[parent].item.addChild(item.id)
         }
@@ -140,4 +138,5 @@ final actor FileScanner {
 
 private extension stat {
     var isFolder: Bool { st_mode & S_IFMT == S_IFDIR }
+    var isLink: Bool { st_mode & S_IFMT == S_IFLNK }
 }

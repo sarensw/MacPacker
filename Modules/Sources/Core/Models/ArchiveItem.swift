@@ -33,6 +33,12 @@ public class ArchiveItem: Identifiable, Hashable, @unchecked Sendable {
     public let uncompressedSize: Int
     public let modificationDate: Date?
     public let posixPermissions: Int?
+    /// Where it is on disk, added but not saved yet: it isn't in the archive to
+    /// be read from there. Nil for an entry of the archive.
+    public let diskURL: URL?
+    /// A link added but not saved yet: an entry of its own, whatever it points
+    /// at, so nothing opens below it. Not told of an entry of the archive.
+    public let isUnsavedLink: Bool
     
     // hierarchy
     public var parent: UUID?
@@ -65,7 +71,9 @@ public class ArchiveItem: Identifiable, Hashable, @unchecked Sendable {
         compressedSize: Int? = nil,
         uncompressedSize: Int? = nil,
         modificationDate: Date? = nil,
-        posixPermissions: Int? = nil
+        posixPermissions: Int? = nil,
+        diskURL: URL? = nil,
+        isUnsavedLink: Bool = false
     ) {
         self.name = name
         self.type = type
@@ -75,6 +83,8 @@ public class ArchiveItem: Identifiable, Hashable, @unchecked Sendable {
         self.uncompressedSize = uncompressedSize ?? -1
         self.modificationDate = modificationDate
         self.posixPermissions = posixPermissions
+        self.diskURL = diskURL
+        self.isUnsavedLink = isUnsavedLink
         self.index = index
         self.ext = ""
         

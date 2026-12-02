@@ -463,6 +463,7 @@ let package = Package(
                 .copy("TestArchives/zip"),
                 .copy("TestArchives/sevenzip"),
                 .copy("TestArchives/nested"),
+                .copy("TestArchives/pkg"),
                 .copy("TestArchives/password"),
                 .copy("TestArchives/compressed"),
                 .copy("TestArchives/encodings"),

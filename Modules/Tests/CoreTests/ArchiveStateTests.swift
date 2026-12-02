@@ -7,6 +7,7 @@
 
 import Testing
 import Foundation
+import Swift7zip
 @testable import Core
 
 extension AllCoreTests {
@@ -868,6 +869,162 @@ extension AllCoreTests {
             #expect(state.selectedItem === package)
             #expect(state.childItems?.isEmpty == false)
             #expect(state.childItems?.contains { $0.name == "hello world.txt" } == true)
+        }
+
+        private func row(_ name: String, in state: ArchiveState) throws -> ArchiveItem {
+            try #require(state.entries.values.first { $0.name == name && $0.type != .root }, "no row \(name)")
+        }
+
+        /// An archive that comes with a folder tree of its own, as disk images do,
+        /// lists inside another archive what it lists when it is opened itself,
+        /// and its files come out of it. Its rows hung off an item that was not
+        /// in the window: it opened, and was empty.
+        @Test(arguments: ["dmg", "fat", "qcow2", "vdi", "vhd", "vhdx", "vmdk", "wim", "xar"])
+        func anArchiveWithATreeOfItsOwnOpensInsideAnother(ext: String) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let name = "defaultArchive.\(ext)"
+            let fixture = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!.appendingPathComponent(name)
+            let alone = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            alone.open(url: fixture)
+            try await alone.openTask?.value
+            let zip = dir.appendingPathComponent("outer.zip")
+            try SevenZipArchive.writeArchive(
+                destination: zip, items: [.addFile(archivePath: name, diskPath: fixture)], options: .init(format: .zip))
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            state.open(url: zip)
+            try await state.openTask?.value
+            let item = try row(name, in: state)
+
+            try await state.openInPlace(item: item)
+
+            let names = state.displayedChildren(of: item).map(\.name).sorted()
+            #expect(names == alone.displayedChildren(of: try #require(alone.root)).map(\.name).sorted(), "\(state.error ?? "")")
+            #expect(names.contains("hello world.txt"))
+            let readme = try row("README.md", in: state)
+            #expect(state.namesFromTop(of: readme) == [name, "folder", "README.md"])
+            let aloneReadme = try await alone.extractToTemp(item: try row("README.md", in: alone))
+            #expect(try Data(contentsOf: await state.extractToTemp(item: readme)) == Data(contentsOf: aloneReadme))
+
+            // a double click goes into it
+            try await state.openAsync(item: item)
+            #expect(state.childItems?.map(\.name).sorted() == names)
+        }
+
+        // MARK: Archives without an extension
+
+        /// Where an installer package is: opened itself, as it is or by the name
+        /// of what it is, or within another archive.
+        enum PackagePlace: CaseIterable, Sendable {
+            case opened, calledXar, inAZip
+        }
+
+        /// A window that shows what `package`, of `pkg/`, holds.
+        private func open(
+            _ package: String, _ place: PackagePlace, in dir: URL, opening: @escaping (URL) -> Void
+        ) async throws -> ArchiveState {
+            let fixture = Bundle.module.url(forResource: "pkg", withExtension: nil)!.appendingPathComponent(package)
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            state.openFileExternally = opening
+            switch place {
+            case .opened:
+                state.open(url: fixture)
+            case .calledXar:
+                let xar = dir.appendingPathComponent("package.xar")
+                try FileManager.default.copyItem(at: fixture, to: xar)
+                state.open(url: xar)
+            case .inAZip:
+                let zip = dir.appendingPathComponent("outer.zip")
+                try SevenZipArchive.writeArchive(
+                    destination: zip, items: [.addFile(archivePath: package, diskPath: fixture)], options: .init(format: .zip))
+                state.open(url: zip)
+            }
+            try await state.openTask?.value
+            if place == .inAZip { try await state.openAsync(item: try row(package, in: state)) }
+            // 7-Zip reads the gzip of a component's one payload by itself
+            for name in package == "component.pkg" ? ["Payload~"] : ["Payload", "Payload~"] {
+                try await state.openAsync(item: try row(name, in: state))
+            }
+            return state
+        }
+
+        /// What an installer package installs is an archive in it, `Payload`,
+        /// and only its bytes say so. It opens wherever the package is: within
+        /// another archive it went to the system, which has no app for it.
+        @Test(arguments: ["component.pkg", "distribution.pkg"], PackagePlace.allCases)
+        func thePayloadOfAPackageOpens(package: String, place: PackagePlace) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            var opened: [URL] = []
+            let state = try await open(package, place, in: dir) { opened.append($0) }
+
+            #expect(opened.isEmpty, "handed to the system: \(opened.map(\.lastPathComponent))")
+            #expect(state.selectedItem?.name == "Payload~")
+            #expect(state.childItems?.map(\.name).sorted() == ["hello world.txt", "table.xlsx"], "\(state.error ?? "")")
+        }
+
+        /// A workbook is a zip by its bytes and a workbook by its name, which is
+        /// what counts, in an installer package as anywhere: it opens in its
+        /// app. In a package it opened as a zip.
+        @Test(arguments: ["component.pkg", "distribution.pkg"], PackagePlace.allCases)
+        func aWorkbookInAPackageOpensInItsApp(package: String, place: PackagePlace) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            var opened: [URL] = []
+            let state = try await open(package, place, in: dir) { opened.append($0) }
+
+            try await state.openAsync(item: try row("table.xlsx", in: state))
+            try await state.openAsync(item: try row("hello world.txt", in: state))
+
+            #expect(opened.map(\.lastPathComponent) == ["table.xlsx", "hello world.txt"])
+            #expect(try opened.last.map { try String(contentsOf: $0, encoding: .utf8) } == "Hello World!\n")
+            #expect(state.selectedItem?.name == "Payload~", "the window left its folder")
+        }
+
+        /// An archive that has no extension opens as what its bytes say, and is
+        /// written back as that: a 7z stays a 7z. Any other file without one
+        /// goes to its app.
+        @Test(arguments: CompressionOptions.Format.allCases, CompressionOptions.Format.allCases)
+        func anArchiveWithoutAnExtensionOpensAndIsWrittenBackAsWhatItIs(
+            outer outerFormat: CompressionOptions.Format, inner innerFormat: CompressionOptions.Format
+        ) async throws {
+            let dir = try makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let photos = dir.appendingPathComponent("photos")
+            try SevenZipArchive.writeArchive(
+                destination: photos, items: [.addData(archivePath: "p1.txt", data: Data("p1".utf8))],
+                options: .init(format: innerFormat))
+            let outer = dir.appendingPathComponent("outer.\(outerFormat.rawValue)")
+            try SevenZipArchive.writeArchive(
+                destination: outer,
+                items: [.addFile(archivePath: "photos", diskPath: photos),
+                        .addData(archivePath: "readme", data: Data("readme".utf8))],
+                options: .init(format: outerFormat))
+            let dropped = dir.appendingPathComponent("dropped.txt")
+            try Data("dropped".utf8).write(to: dropped)
+            let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
+            state.defaults = isolatedDefaults()
+            var opened: [URL] = []
+            state.openFileExternally = { opened.append($0) }
+            state.open(url: outer)
+            try await state.openTask?.value
+
+            try await state.openAsync(item: try row("readme", in: state))
+            #expect(opened.map(\.lastPathComponent) == ["readme"])
+
+            try await state.openAsync(item: try row("photos", in: state))
+            #expect(state.childItems?.map(\.name) == ["p1.txt"], "\(state.error ?? "")")
+            #expect(await state.add(url: dropped).value)
+            await state.save()?.value
+
+            #expect(state.saveError == nil, "\(state.saveError ?? "")")
+            #expect(state.childItems?.map(\.name).sorted() == ["dropped.txt", "p1.txt"], "the window left its folder")
+            #expect(opened.count == 1, "handed to the system: \(opened.map(\.lastPathComponent))")
+            let out = dir.appendingPathComponent("out")
+            try systemExtract(outer, to: out)
+            let saved = out.appendingPathComponent("photos")
+            #expect(try archiveFormat(of: saved) == innerFormat.rawValue)
+            #expect(try systemEntries(saved).sorted() == ["dropped.txt", "p1.txt"])
         }
     }
 

@@ -17,6 +17,12 @@ struct MultiExtractionResult {
     let tempDirs: [URL]
 }
 
+/// What `copyfile` asks while it copies: whether to go on.
+private final class CopyWatch {
+    let goesOn: (Int64) -> Bool
+    init(goesOn: @escaping (Int64) -> Bool) { self.goesOn = goesOn }
+}
+
 final actor ArchiveExtractor {
     private let archiveEngineSelector: ArchiveEngineSelectorProtocol
     private let passwordResolver: ArchivePasswordResolver
@@ -98,21 +104,24 @@ final actor ArchiveExtractor {
         }
         onTempDirectoryCreated?(temp.url)
 
-        let engine = archiveEngineSelector.engine(for: batch.engineType)
-
         // A folder `ArchiveLoader.buildTree` made up, because the archive lists
         // `folder/file` and nothing for `folder/`, is not an entry an engine can
-        // be asked for.
-        let entries = batch.items.filter { $0.type != .virtual }
+        // be asked for. Nor is what was added but not saved yet.
+        let entries = batch.items.filter { $0.type != .virtual && $0.diskURL == nil }
+        let hasUnsaved = batch.items.contains { $0.diskURL != nil }
 
-        let extractedURLs = try await Sandbox.access(url: batch.archiveURL) {
-            try await engine.extract(
-                items: entries,
-                from: batch.archiveURL,
-                to: temp.url,
-                passwordResolver: passwordResolver,
-                onProgress: onProgress
-            )
+        var extractedURLs: [UUID: URL] = [:]
+        if let archiveURL = batch.archiveURL, let engineType = batch.engineType, !entries.isEmpty || !hasUnsaved {
+            let engine = archiveEngineSelector.engine(for: engineType)
+            extractedURLs = try await Sandbox.access(url: archiveURL) {
+                try await engine.extract(
+                    items: entries,
+                    from: archiveURL,
+                    to: temp.url,
+                    passwordResolver: passwordResolver,
+                    onProgress: onProgress
+                )
+            }.urlsByItemID
         }
 
         // It is on disk all the same, as the directory holding what was extracted
@@ -121,8 +130,8 @@ final actor ArchiveExtractor {
         // came out as one of its files, and a selected one was not moved at all
         // (#306).
         let itemsById = Dictionary(batch.items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        var urls = extractedURLs.urlsByItemID
-        for (id, url) in extractedURLs.urlsByItemID {
+        var urls = extractedURLs
+        for (id, url) in extractedURLs {
             var place = url
             var parent = itemsById[id]?.parent.flatMap { itemsById[$0] }
             while let folder = parent, folder.type == .virtual, urls[folder.id] == nil {
@@ -132,7 +141,110 @@ final actor ArchiveExtractor {
             }
         }
 
+        if hasUnsaved {
+            urls = try await copyUnsaved(in: batch.items, to: temp.url, beside: urls, onProgress: onProgress)
+        }
         return (urls, temp.url)
+    }
+
+    /// Throws when what was added from `url` and isn't saved yet is no longer
+    /// there, for Quick Look or the app a file opens in to read (#450).
+    func requireOnDisk(_ url: URL) async throws {
+        guard try await runBlocking({ FileManager.default.fileExists(atPath: url.path) }) else {
+            throw ArchiveError.loadFailed("\(url.lastPathComponent) no longer exists.")
+        }
+    }
+
+    /// Copies what was added but not saved yet from where it is on disk: into
+    /// its folder, when that is in the batch too, else into `directory`, under a
+    /// name still free there (#450).
+    ///
+    /// - Parameter extracted: where the batch's entries of the archive are now
+    /// - Returns: where all of the batch is now
+    private func copyUnsaved(
+        in items: [ArchiveItem],
+        to directory: URL,
+        beside extracted: [UUID: URL],
+        onProgress: ArchiveExtractionProgress?
+    ) async throws -> [UUID: URL] {
+        try await runBlocking {
+            let itemsById = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            let size = { (item: ArchiveItem) in item.diskURL == nil ? 0 : Int64(max(0, item.uncompressedSize)) }
+            let total = items.reduce(0) { $0 + size($1) }
+            var copied: Int64 = 0
+            var urls = extracted
+            var folders: [(source: URL, url: URL)] = []
+
+            // Its folder first, whichever of the two comes first. One the archive
+            // has no entry for is made too, when nothing of it came out of there.
+            func place(_ item: ArchiveItem) throws -> URL {
+                if let url = urls[item.id] { return url }
+                let folder = try item.parent.flatMap { itemsById[$0] }.map(place) ?? directory
+                let url = folder.appending(
+                    component: SmartExtraction.freeName(item.name, in: folder, isDirectory: item.isFolder))
+                if item.isFolder {
+                    try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+                    if let source = item.diskURL { folders.append((source, url)) }
+                } else if let source = item.diskURL {
+                    try Self.copy(source, to: url) { [copied] in onProgress?(copied + $0, total) ?? true }
+                }
+                copied += size(item)
+                urls[item.id] = url
+                return url
+            }
+
+            for item in items where item.diskURL != nil {
+                _ = try place(item)
+            }
+            // Once they hold what they do, which changes a folder's date: that,
+            // permissions, tags, and the flag that gives one an icon of its own.
+            for folder in folders {
+                try Self.copy(folder.source, to: folder.url, flags: COPYFILE_STAT | COPYFILE_XATTR) { _ in true }
+            }
+            return urls
+        }
+    }
+
+    /// Copies a file, as a clone where the volume makes one, and a link as the
+    /// link it is.
+    ///
+    /// - Parameters:
+    ///   - flags: what `copyfile` copies: of a folder, all but what it holds. A
+    ///     test has it copy byte by byte, as from another volume.
+    ///   - goesOn: asked before and during the copy, with the bytes copied so
+    ///     far. Once it says no, the copy stops and nothing is left of it.
+    static func copy(
+        _ source: URL, to target: URL, flags: Int32 = COPYFILE_CLONE, goesOn: @escaping (Int64) -> Bool
+    ) throws {
+        guard goesOn(0) else { throw CancellationError() }
+        let watch = CopyWatch(goesOn: goesOn)
+        let report: copyfile_callback_t = { what, stage, state, _, _, context in
+            guard what == COPYFILE_COPY_DATA, stage == COPYFILE_PROGRESS, let context else { return COPYFILE_CONTINUE }
+            var copied: off_t = 0
+            copyfile_state_get(state, UInt32(COPYFILE_STATE_COPIED), &copied)
+            let watch = Unmanaged<CopyWatch>.fromOpaque(context).takeUnretainedValue()
+            return watch.goesOn(copied) ? COPYFILE_CONTINUE : COPYFILE_QUIT
+        }
+        let state = copyfile_state_alloc()
+        defer { copyfile_state_free(state) }
+        copyfile_state_set(state, UInt32(COPYFILE_STATE_STATUS_CB), unsafeBitCast(report, to: UnsafeRawPointer.self))
+        copyfile_state_set(state, UInt32(COPYFILE_STATE_STATUS_CTX), Unmanaged.passUnretained(watch).toOpaque())
+        let failure = withExtendedLifetime(watch) {
+            copyfile(source.path, target.path, state, copyfile_flags_t(flags)) == 0 ? 0 : errno
+        }
+        guard failure != ECANCELED else { throw CancellationError() }
+        guard failure == 0 else {
+            throw ArchiveError.extractionFailed(
+                "\(source.lastPathComponent) could not be copied: \(String(cString: strerror(failure)))")
+        }
+
+        // Locked in Finder, or a folder nothing can be put into: as it is, the
+        // copy could be neither moved into place nor deleted.
+        var status = stat()
+        guard lstat(target.path, &status) == 0 else { return }
+        let locks = UInt32(UF_IMMUTABLE | UF_APPEND)
+        if status.st_flags & locks != 0 { lchflags(target.path, status.st_flags & ~locks) }
+        if status.st_mode & S_IFMT == S_IFDIR { chmod(target.path, status.st_mode | S_IRWXU) }
     }
 
     /// Extracts a single item from a resolved batch through a temp directory,
