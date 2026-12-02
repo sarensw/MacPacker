@@ -272,7 +272,19 @@ public class ArchiveState: ObservableObject {
     /// add that was reading for the one before can tell.
     private var contentGeneration = 0
     private var archiveLoader: ArchiveLoader?
-    
+
+    /// Hands a copy of an entry to the editor chosen in Settings. The app wires
+    /// this to `NSWorkspace`; the default is a no-op, as for `openFileExternally`.
+    public var openInEditor: (URL) -> Void = { _ in }
+    /// The copies handed to an editor, which `takeBackEdits` reads back.
+    private var editedCopies: [EditedCopy] = []
+    /// Their folders. Not in `tempDirectories`: the editor still has the files
+    /// open after the reload that follows a save.
+    private var editDirectories: [URL] = []
+    /// One on each copy's folder: a save in the editor comes back at once,
+    /// also while the window is behind it.
+    private var editWatchers: [FolderWatcher] = []
+
     public init(catalog: ArchiveTypeCatalog, engineSelector: ArchiveEngineSelectorProtocol) {
         self.catalog = catalog
         self.archiveEngineSelector = engineSelector
@@ -417,14 +429,25 @@ extension ArchiveState {
         
         updateStatus(.idle)
 
+        // saved, or the archive is gone; the copies stay unless `forgetEdits` ran
         cleanTask = Task { [tempDirectories] in await CacheCleaner().remove(tempDirectories) }
         tempDirectories = []
+    }
+
+    /// The window no longer shows the archive the copies were handed out for:
+    /// nothing to take them back into. They go with the temporary files.
+    private func forgetEdits() {
+        tempDirectories += editDirectories
+        editDirectories = []
+        editedCopies = []
+        editWatchers = []
     }
     
     /// Closing the window or the Quick Look preview: a load still running
     /// stops, so it can't bring its files back after they are gone.
     public func clean() {
         cancelCurrentOperation()
+        forgetEdits()
         reset()
     }
 
@@ -699,6 +722,7 @@ extension ArchiveState {
     /// `name` is what the window and the breadcrumb show until the archive is
     /// saved. Core has no string catalog, so the app passes its localized one.
     public func create(named name: String = "New Archive") {
+        forgetEdits()
         reset()
 
         self.canBeEdited = true
@@ -1098,6 +1122,17 @@ extension ArchiveState {
     /// Whether there are unsaved changes (pending additions/removals).
     public var hasPendingChanges: Bool { !diff.isEmpty || nestedDiffs.values.contains { !$0.isEmpty } }
 
+    /// What is on its way into the pending changes: a save in an editor not
+    /// taken back yet, which this takes back now, and files still being read.
+    ///
+    /// - Returns: a task that ends once they are in, nil if nothing is on its way.
+    public func settleChanges() -> Task<Void, Never>? {
+        takeBackEdits()
+        // the adds run in turn: the last one is over once all are
+        guard pendingAdds > 0, let addTask else { return nil }
+        return Task { _ = await addTask.value }
+    }
+
     /// `hasPendingChanges` as it changes, from the values published: a
     /// subscriber reading the property instead would see the one before.
     public var pendingChangesPublisher: AnyPublisher<Bool, Never> {
@@ -1281,6 +1316,7 @@ extension ArchiveState {
         let scratch = scratchDirectory.appendingPathComponent("written-\(UUID().uuidString)")
         return Task {
             defer { try? FileManager.default.removeItem(at: scratch) }
+            let outcome: SaveOutcome
             do {
                 let items = try await writeBackNestedArchives(into: scratch, cancel: cancel)
                 let saved = try await makeSaver(items).save()
@@ -1340,7 +1376,7 @@ extension ArchiveState {
                 rereadsAfterSave += 1
                 isReloadNeeded = true
                 self.isSaving = false
-                return .written
+                outcome = .written
             } catch SevenZipError.cancelled {
                 // Stopped on request, and nothing half-written is left behind:
                 // not a failure, and what was pending still is.
@@ -1350,7 +1386,7 @@ extension ArchiveState {
                 self.progress = nil
                 updateStatusText(nil)
                 updateStatus(.done)
-                return .cancelled
+                outcome = .cancelled
             } catch {
                 log.error("Archive save failed", context: [
                     "target": target.lastPathComponent,
@@ -1363,8 +1399,12 @@ extension ArchiveState {
                 self.progress = nil
                 updateStatusText(nil)
                 updateStatus(.done)
-                return .failed
+                outcome = .failed
             }
+            // saved in the editor meanwhile, and left alone until here, written
+            // or not: a window that closes after its save would drop it
+            _ = await takeBackEdits()?.value
+            return outcome
         }
     }
     
@@ -1398,6 +1438,12 @@ extension ArchiveState {
         openGeneration += 1
         let generation = openGeneration
 
+        // Another archive. A reload of this one keeps the copies an editor has
+        // open: after a save, also a Save As to another name, or with other
+        // name encodings.
+        if url != self.url && !isSaving {
+            forgetEdits()
+        }
         reset()
         updateStatus(.processing)
         
@@ -1995,6 +2041,14 @@ extension ArchiveState {
     /// - Parameter item: item to extract
     /// - Returns: url of the extracted item in the temp location
     public func extractToTemp(item: ArchiveItem) async throws -> URL {
+        let result = try await extractCopy(of: item)
+        tempDirectories.append(result.tempDir)
+        return result.url
+    }
+
+    /// Extracts `item` into a temporary folder of its own, which the caller
+    /// keeps track of.
+    private func extractCopy(of item: ArchiveItem) async throws -> SingleExtractionResult {
         let batchResolver = ArchiveBatchResolver()
         let batches = try batchResolver.resolveBatches(for: [item], in: entries, using: effectiveEngineSelector)
         guard let batch = batches.first else {
@@ -2004,9 +2058,138 @@ extension ArchiveState {
             archiveEngineSelector: effectiveEngineSelector,
             passwordResolver: makePasswordResolver()
         )
-        let result = try await extractor.extract(batch: batch)
-        tempDirectories.append(result.tempDir)
-        return result.url
+        return try await extractor.extract(batch: batch)
+    }
+
+    //
+    // MARK: Edit in another app
+    //
+
+    /// A file handed to an editor, and where it goes back.
+    struct EditedCopy {
+        let url: URL
+        /// The path of the folder the entry is in: the folder's item is
+        /// another one after every reload.
+        let folderPath: String
+        /// The copy as handed out or last taken back.
+        var stamp: FileStamp?
+    }
+
+    /// Whether `item` can be edited in another app and taken back: a file of
+    /// this archive, which the format can write. Not yet one inside an archive
+    /// opened within it.
+    public func canEdit(_ item: ArchiveItem) -> Bool {
+        // in the archive's file: an add not saved yet is still only on disk.
+        // Not while busy: a copy still being extracted is not handed out yet,
+        // and a second request for it would bring a second copy.
+        guard item.type == .file, item.children == nil, item.index != nil, canBeEdited, canReadArchive, !isBusy,
+              let folder = item.parent.flatMap({ entries[$0] }) else { return false }
+        return !isWithinOpenedArchive(folder)
+    }
+
+    // ponytail: inner archives are editable since #251, Edit there is not built yet
+    private func isWithinOpenedArchive(_ item: ArchiveItem) -> Bool {
+        var current: ArchiveItem? = item
+        while let node = current, node.type != .root {
+            if node.archiveTypeId != nil { return true }
+            current = node.parent.flatMap { entries[$0] }
+        }
+        return false
+    }
+
+    /// Extracts `item` and hands the copy to the editor (`openInEditor`). What
+    /// is saved there comes back with `takeBackEdits`, as soon as it is saved.
+    public func edit(item: ArchiveItem) {
+        Task {
+            do {
+                try await editAsync(item: item)
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
+    }
+
+    public func editAsync(item: ArchiveItem) async throws {
+        guard canEdit(item), let folder = item.parent.flatMap({ entries[$0] }) else { return }
+        let folderPath = folder.virtualPath ?? "/"
+        // handed out before: its editor brings the file forward, no second copy
+        if let copy = editedCopies.first(where: { $0.folderPath == folderPath && $0.url.lastPathComponent == item.name }),
+           FileManager.default.fileExists(atPath: copy.url.path) {
+            openInEditor(copy.url)
+            return
+        }
+        // the window may have closed or show another archive once the copy is out
+        let generation = contentGeneration
+        isBusy = true
+        updateStatusText(String(localized: "commonExtracting", defaultValue: "Extracting", bundle: .main))
+        let result: SingleExtractionResult
+        do {
+            result = try await extractCopy(of: item)
+        } catch {
+            // for an archive no longer shown, there is nothing to report
+            guard generation == contentGeneration else { return }
+            isBusy = false
+            updateStatusText(nil)
+            throw error
+        }
+        // nothing to take it back into, and nothing else removes it
+        guard generation == contentGeneration else {
+            log.notice("Edit dropped — the window changed meanwhile")
+            await CacheCleaner().remove([result.tempDir])
+            return
+        }
+        isBusy = false
+        updateStatusText(nil)
+        editDirectories.append(result.tempDir)
+        editedCopies.append(EditedCopy(url: result.url, folderPath: folderPath, stamp: FileStamp(result.url)))
+        if let watcher = FolderWatcher(result.tempDir, changed: { [weak self] in _ = self?.takeBackEdits() }) {
+            editWatchers.append(watcher)
+        }
+        log.notice("Handed a file to the editor", context: ["copies": "\(editedCopies.count)"])
+        openInEditor(result.url)
+    }
+
+    /// An editor saved, or the window is in front again: each copy saved in
+    /// its editor since replaces its entry, as a file of the same name dropped
+    /// there would. A save then writes it into the archive.
+    ///
+    /// - Returns: the last copy's take-back, whether it was added; the adds
+    ///   run in turn.
+    @discardableResult
+    public func takeBackEdits() -> Task<Bool, Never>? {
+        guard canBeEdited, !isSaving, root != nil else { return nil }
+        var last: Task<Bool, Never>?
+        var taken = 0
+        for index in editedCopies.indices {
+            let copy = editedCopies[index]
+            guard let stamp = FileStamp(copy.url), stamp != copy.stamp else { continue }
+            // by path: the folder's item is a new one after each reload
+            let folder = copy.folderPath == (root?.virtualPath ?? "/") ? root : entries.values.first {
+                $0.virtualPath == copy.folderPath && $0.isFolder && !isWithinOpenedArchive($0)
+            }
+            guard let folder else {
+                log.notice("Edited file not taken back — its folder is gone")
+                continue
+            }
+            // Marked now, so coming back twice meanwhile takes it once. Unmarked
+            // if the add fails: the next time in front tries again.
+            editedCopies[index].stamp = stamp
+            let add = add(urls: [copy.url], into: folder, cancel: ExtractionCancelFlag())
+            taken += 1
+            last = Task {
+                guard await add.value else {
+                    if let i = editedCopies.firstIndex(where: { $0.url == copy.url }), editedCopies[i].stamp == stamp {
+                        editedCopies[i].stamp = copy.stamp
+                    }
+                    return false
+                }
+                return true
+            }
+        }
+        if taken > 0 {
+            log.notice("Taking back edited files", context: ["files": "\(taken)"])
+        }
+        return last
     }
     
     /// Builds the engine byte-progress callback for a job: throttled,

@@ -1008,6 +1008,18 @@
         }
       }
     },
+    "archiveBrowseEditWith": {
+      "comment": "Context menu of a file in the archive window, and the File menu: opens a copy of the file in the text editor chosen in Settings › General. %@ is that app's name, e.g. CotEditor or TextEdit. What is saved there comes back into the archive as an unsaved change.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit with %@"
+          }
+        }
+      }
+    },
     "archiveBrowseEdited": {
       "comment": "Window subtitle marker shown when the archive has unsaved changes",
       "extractionState": "manual",
@@ -27206,6 +27218,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "預設狀態與引擎設定"
+          }
+        }
+      }
+    },
+    "settingsEditFilesWith": {
+      "comment": "Settings › General: label of the menu that picks the app “Edit with …” opens a file of the archive in.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit files with"
+          }
+        }
+      }
+    },
+    "settingsEditorOther": {
+      "comment": "Settings › General, last entry of the “Edit files with” menu: opens a panel to pick any app.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other…"
           }
         }
       }

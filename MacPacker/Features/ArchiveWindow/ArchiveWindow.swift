@@ -157,12 +157,30 @@ class ArchiveWindowController: NSWindowController, NSWindowDelegate {
         log.info("window frame remembered \(NSStringFromRect(window.frame))")
     }
 
+    /// Set while the close waits for what is on its way: a second click
+    /// would ask twice.
+    private var isSettlingToClose = false
+
     /// Closing a window with unsaved edits asks to save first, like a document
     /// (this is a plain NSWindow, not an NSDocument, so it's wired by hand).
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        guard archiveState.canBeEdited,
-              archiveState.hasPendingChanges,
-              !archiveState.isSaving else { return true }
+        guard archiveState.canBeEdited, !archiveState.isSaving else { return true }
+        // A save in an editor, or a file still being read in, is not a pending
+        // change yet: closed now, it would go without a word. Asked once it's in.
+        if let settling = archiveState.settleChanges() {
+            if !isSettlingToClose {
+                isSettlingToClose = true
+                log.notice("Close waits for changes on their way")
+                Task { @MainActor [weak self] in
+                    await settling.value
+                    guard let self else { return }
+                    self.isSettlingToClose = false
+                    if self.windowShouldClose(sender) { sender.close() }
+                }
+            }
+            return false
+        }
+        guard archiveState.hasPendingChanges else { return true }
 
         let name = archiveState.name ?? String(localized: .archiveSaveDefaultName)
         let alert = NSAlert()
@@ -199,6 +217,11 @@ class ArchiveWindowController: NSWindowController, NSWindowDelegate {
         } else {
             closeWhenSaved(archiveState.save())
         }
+    }
+
+    /// Back from the editor: what was saved there comes back as an unsaved change.
+    func windowDidBecomeKey(_ notification: Notification) {
+        archiveState.takeBackEdits()
     }
 
     func windowWillClose(_ notification: Notification) {

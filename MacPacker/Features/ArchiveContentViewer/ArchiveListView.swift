@@ -50,8 +50,8 @@ struct ArchiveListView: NSViewControllerRepresentable {
         controller.applyColumnVisibility()
     }
 
-    /// The right-click menu, built anew each time it opens: Open, Quick Look,
-    /// Extract, Delete, as 7-Zip and NanaZip offer them. The list has selected
+    /// The right-click menu, built anew each time it opens: Open, Edit with,
+    /// Quick Look, Extract, Delete, as 7-Zip and NanaZip offer them. The list has selected
     /// the row clicked by then.
     @MainActor
     final class ContextMenu: NSObject, NSMenuDelegate {
@@ -73,6 +73,13 @@ struct ArchiveListView: NSViewControllerRepresentable {
             open.image = NSImage(systemSymbolName: "arrow.up.forward.square", accessibilityDescription: nil)
             open.isEnabled = hasSelection
             add(open, to: menu)
+
+            let edit = NSMenuItem(
+                title: String(localized: .archiveBrowseEditWith(TextEditorApps.name(of: TextEditorApps.current))),
+                action: #selector(editSelection(_:)), keyEquivalent: "e")
+            edit.image = NSImage(systemSymbolName: "pencil", accessibilityDescription: nil)
+            edit.isEnabled = state.selectedItems.count == 1 && state.canEdit(state.selectedItems[0])
+            add(edit, to: menu)
 
             let quickLook = NSMenuItem(title: String(localized: .archiveBrowseQuickLook), action: #selector(quickLook(_:)), keyEquivalent: " ")
             quickLook.keyEquivalentModifierMask = []   // Space, not ⌘Space
@@ -104,6 +111,11 @@ struct ArchiveListView: NSViewControllerRepresentable {
         @objc private func openSelection(_ sender: Any?) {
             guard let state, let item = state.selectedItems.first else { return }
             state.open(item: item)
+        }
+
+        @objc private func editSelection(_ sender: Any?) {
+            guard let state, let item = state.selectedItems.first else { return }
+            state.edit(item: item)
         }
 
         @objc private func quickLook(_ sender: Any?) {
