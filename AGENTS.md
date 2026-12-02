@@ -10,6 +10,8 @@ a Finder and a Quick Look extension.
 
 ```bash
 git submodule update --init --recursive   # required — the build fails without it
+# the test archives: private, so the line above skips them
+git submodule update --init --checkout Modules/Tests/CoreTests/TestArchives
 swift test --package-path Modules         # unit tests
 xcodebuild -scheme MacPacker build        # app build; also extracts new UI strings
 ```
