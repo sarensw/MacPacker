@@ -95,9 +95,10 @@ private let macRomanTree = [
     "Bücher", "Bücher/Übersicht.txt", "Bücher/Größe.txt", "Prüfung.doc", "Résumé.doc", "Café.txt", "Señor.txt", "plain.txt"]
 
 extension AllCoreTests {
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct NameEncodingTests {
         private func url(of file: String) throws -> URL {
-            try #require(Bundle.module.url(forResource: "encodings", withExtension: nil))
+            try #require(Bundle.module.url(forResource: "encodings", withExtension: nil, subdirectory: "TestArchives"))
                 .appendingPathComponent(file).standardizedFileURL
         }
 
@@ -386,7 +387,7 @@ extension AllCoreTests {
         fileprivate func anArchiveThatSaysHasNoEncoding(selector: any ArchiveEngineSelectorProtocol, file: String) async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: selector)
             let parts = file.split(separator: "/").map(String.init)
-            let folder = try #require(Bundle.module.url(forResource: parts[0], withExtension: nil))
+            let folder = try #require(Bundle.module.url(forResource: parts[0], withExtension: nil, subdirectory: "TestArchives"))
             state.open(url: folder.appendingPathComponent(parts[1]))
             try await state.openTask?.value
 

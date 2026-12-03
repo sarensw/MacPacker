@@ -16,6 +16,7 @@ import Foundation
 
 extension AllCoreTests {
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveOutlineTests {
 
         /// docs/ (a.txt, b.txt, sub/c.txt), top.txt and zeta.txt.

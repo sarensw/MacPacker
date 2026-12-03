@@ -199,6 +199,7 @@ extension AllCoreTests {
 
     // MARK: - ArchiveLoader Edge Cases
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveLoaderEdgeCaseTests {
 
         @Test func loadArchiveWithInvalidUrl() async throws {
@@ -272,7 +273,7 @@ extension AllCoreTests {
             )
 
             // Use tar which creates a flat list needing tree building
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.tar")
             let result = try await loader.loadEntries(url: url)
 
@@ -286,11 +287,12 @@ extension AllCoreTests {
 
     // MARK: - ArchiveState Edge Cases
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveStateEdgeCaseTests {
 
         @Test func openWhileAlreadyOpen() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
 
             // Open first archive
             state.open(url: folderURL.appendingPathComponent("defaultArchive.zip"))
@@ -324,7 +326,7 @@ extension AllCoreTests {
 
         @Test func selectingNothingSelectsNothing() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             state.open(url: folderURL.appendingPathComponent("defaultArchive.zip"))
             try await state.openTask?.value
 
@@ -363,6 +365,7 @@ extension AllCoreTests {
 
     // MARK: - ArchiveXadEngine Edge Cases
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveXadEngineEdgeCaseTests {
 
         /// Asking XADMaster to open a file it can't read raises an NSException,
@@ -401,7 +404,7 @@ extension AllCoreTests {
             try fm.createDirectory(at: dir, withIntermediateDirectories: true)
             defer { try? fm.removeItem(at: dir) }
 
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = dir.appendingPathComponent("defaultArchive.zip")
             try fm.copyItem(at: folderURL.appendingPathComponent("defaultArchive.zip"), to: url)
 
@@ -419,7 +422,7 @@ extension AllCoreTests {
 
         @Test func extractMultipleItemsAtOnce() async throws {
             let engine = ArchiveXadEngine()
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             let loadResult = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })

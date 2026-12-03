@@ -13,13 +13,14 @@ import Swift7zip
 // MARK: - 1. Archive7ZipEngine Tests
 
 extension AllCoreTests {
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct Archive7ZipEngineTests {
 
         // MARK: loadArchive
 
         @Test func loadArchiveZip() async throws {
             let engine = Archive7ZipEngine()
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             let result = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
@@ -30,7 +31,7 @@ extension AllCoreTests {
 
         @Test func loadArchive7z() async throws {
             let engine = Archive7ZipEngine()
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.7z")
 
             let result = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
@@ -40,7 +41,7 @@ extension AllCoreTests {
 
         @Test func loadArchiveIsoReturnsEntries() async throws {
             let engine = Archive7ZipEngine()
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.iso")
 
             let result = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
@@ -50,7 +51,7 @@ extension AllCoreTests {
 
         @Test func loadArchiveDmgReturnsEntries() async throws {
             let engine = Archive7ZipEngine()
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.dmg")
 
             let result = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
@@ -63,7 +64,7 @@ extension AllCoreTests {
         ])
         func diskImageHasTree(ext: String) async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.\(ext)")
 
             state.open(url: url)
@@ -79,7 +80,7 @@ extension AllCoreTests {
 
         @Test func extractSingleFileFromZip() async throws {
             let engine = Archive7ZipEngine()
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             let loadResult = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
@@ -103,7 +104,7 @@ extension AllCoreTests {
 
         @Test func extractMultipleItemsFromZip() async throws {
             let engine = Archive7ZipEngine()
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             let loadResult = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
@@ -129,7 +130,7 @@ extension AllCoreTests {
         // "../escaped_rel.txt" and "/escaped_abs.txt" alongside a benign "safe.txt".
         @Test func extractionRejectsPathTraversal() async throws {
             let engine = Archive7ZipEngine()
-            let zipFolder = Bundle.module.url(forResource: "zip", withExtension: nil)!
+            let zipFolder = Bundle.module.url(forResource: "zip", withExtension: nil, subdirectory: "TestArchives")!
             let url = zipFolder.appendingPathComponent("zipslip.zip")
 
             let loadResult = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
@@ -174,7 +175,7 @@ extension AllCoreTests {
         // symlink as a plain text file and dropped the exec bit.
         @Test func extractionPreservesSymlinksAndExecBit() async throws {
             let engine = Archive7ZipEngine()
-            let zipFolder = Bundle.module.url(forResource: "zip", withExtension: nil)!
+            let zipFolder = Bundle.module.url(forResource: "zip", withExtension: nil, subdirectory: "TestArchives")!
             let url = zipFolder.appendingPathComponent("appbundle.zip")
 
             let loadResult = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
@@ -221,7 +222,7 @@ extension AllCoreTests {
         // coverage.
         @Test func extractionPreservesSymlinksAndExecBitFrom7z() async throws {
             let engine = Archive7ZipEngine()
-            let folder = Bundle.module.url(forResource: "sevenzip", withExtension: nil)!
+            let folder = Bundle.module.url(forResource: "sevenzip", withExtension: nil, subdirectory: "TestArchives")!
             let url = folder.appendingPathComponent("appbundle.7z")
 
             let loadResult = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
@@ -261,7 +262,7 @@ extension AllCoreTests {
         // high-bits fallback, a second call site in the bridge — #243 broke both.
         @Test func listingCarriesPosixModeFrom7z() async throws {
             let engine = Archive7ZipEngine()
-            let folder = Bundle.module.url(forResource: "sevenzip", withExtension: nil)!
+            let folder = Bundle.module.url(forResource: "sevenzip", withExtension: nil, subdirectory: "TestArchives")!
             let url = folder.appendingPathComponent("appbundle.7z")
 
             let loadResult = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
@@ -287,7 +288,7 @@ extension AllCoreTests {
         // `zip/make_appledouble.sh` in MacPacker-TestArchives for the full matrix.
         @Test func extractionUnpacksAppleDoubleSidecarsAndSparesDecoys() async throws {
             let engine = Archive7ZipEngine()
-            let zipFolder = Bundle.module.url(forResource: "zip", withExtension: nil)!
+            let zipFolder = Bundle.module.url(forResource: "zip", withExtension: nil, subdirectory: "TestArchives")!
             let url = zipFolder.appendingPathComponent("appledouble.zip")
 
             let loadResult = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
@@ -432,7 +433,7 @@ extension AllCoreTests {
         // files an archive never mentions at all.
         @Test func extractionLeavesFilesItDidNotCreateAlone() async throws {
             let engine = Archive7ZipEngine()
-            let zipFolder = Bundle.module.url(forResource: "zip", withExtension: nil)!
+            let zipFolder = Bundle.module.url(forResource: "zip", withExtension: nil, subdirectory: "TestArchives")!
             let url = zipFolder.appendingPathComponent("appledouble.zip")
 
             let loadResult = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
@@ -563,7 +564,7 @@ extension AllCoreTests {
         @Test(arguments: ZipReader.allCases)
         func extractionLeavesTheDatesOfFoldersItDidNotCreateAlone(reader: ZipReader) async throws {
             let engine = reader.engine
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             let loadResult = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
@@ -609,7 +610,7 @@ extension AllCoreTests {
         // there when the sidecar is unpacked over it.
         @Test func extractionDoesNotLetAnArchiveClearQuarantine() async throws {
             let engine = Archive7ZipEngine()
-            let zipFolder = Bundle.module.url(forResource: "zip", withExtension: nil)!
+            let zipFolder = Bundle.module.url(forResource: "zip", withExtension: nil, subdirectory: "TestArchives")!
             let url = zipFolder.appendingPathComponent("appledouble.zip")
 
             let loadResult = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
@@ -654,7 +655,7 @@ extension AllCoreTests {
         // compressed exactly that way: 21 sidecars, every one of them sequestered.
         @Test func extractionFoldsInTheSequesteredMacOSXTree() async throws {
             let engine = Archive7ZipEngine()
-            let zipFolder = Bundle.module.url(forResource: "zip", withExtension: nil)!
+            let zipFolder = Bundle.module.url(forResource: "zip", withExtension: nil, subdirectory: "TestArchives")!
             let url = zipFolder.appendingPathComponent("minimalApp.zip")
 
             let loadResult = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
@@ -705,7 +706,7 @@ extension AllCoreTests {
         @Test(arguments: ZipReader.allCases)
         func extractionRestoresFinderTagsAndComments(reader: ZipReader) async throws {
             let engine = reader.engine
-            let zipFolder = Bundle.module.url(forResource: "zip", withExtension: nil)!
+            let zipFolder = Bundle.module.url(forResource: "zip", withExtension: nil, subdirectory: "TestArchives")!
             let url = zipFolder.appendingPathComponent("macextras.zip")
 
             let loadResult = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
@@ -765,7 +766,7 @@ extension AllCoreTests {
         @Test(arguments: ZipReader.allCases)
         func extractionRestoresACustomFolderIcon(reader: ZipReader) async throws {
             let engine = reader.engine
-            let zipFolder = Bundle.module.url(forResource: "zip", withExtension: nil)!
+            let zipFolder = Bundle.module.url(forResource: "zip", withExtension: nil, subdirectory: "TestArchives")!
             let url = zipFolder.appendingPathComponent("customicon.zip")
 
             let loadResult = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
@@ -821,7 +822,7 @@ extension AllCoreTests {
         @Test(arguments: ZipReader.allCases)
         func extractionRestoresModificationDates(reader: ZipReader) async throws {
             let engine = reader.engine
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             let loadResult = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
@@ -880,7 +881,7 @@ extension AllCoreTests {
         ])
         func realWorldArchivesExtractToAValidBundle(name: String) async throws {
             let parts = name.split(separator: "/")
-            let folder = Bundle.module.url(forResource: String(parts[0]), withExtension: nil)!
+            let folder = Bundle.module.url(forResource: String(parts[0]), withExtension: nil, subdirectory: "TestArchives")!
             let url = folder.appendingPathComponent(String(parts[1]))
 
             let engine = Archive7ZipEngine()
@@ -926,7 +927,7 @@ extension AllCoreTests {
         ])
         func sevenZipAgreesWithXadOnRealArchives(name: String) async throws {
             let parts = name.split(separator: "/")
-            let folder = Bundle.module.url(forResource: String(parts[0]), withExtension: nil)!
+            let folder = Bundle.module.url(forResource: String(parts[0]), withExtension: nil, subdirectory: "TestArchives")!
             let url = folder.appendingPathComponent(String(parts[1]))
             let fm = FileManager.default
 
@@ -968,7 +969,7 @@ extension AllCoreTests {
         ])
         func bothEnginesListTheSameEntries(name: String) async throws {
             let parts = name.split(separator: "/")
-            let folder = Bundle.module.url(forResource: String(parts[0]), withExtension: nil)!
+            let folder = Bundle.module.url(forResource: String(parts[0]), withExtension: nil, subdirectory: "TestArchives")!
             let url = folder.appendingPathComponent(String(parts[1]))
 
             var listings: [String: [String]] = [:]
@@ -1034,7 +1035,7 @@ extension AllCoreTests {
 
         @Test func extractEmptyItemsThrows() async throws {
             let engine = Archive7ZipEngine()
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -1081,13 +1082,14 @@ extension AllCoreTests {
 // MARK: - 2. ArchiveXadEngine Tests
 
 extension AllCoreTests {
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveXadEngineTests {
 
         // MARK: loadArchive
 
         @Test func loadArchiveZipViaXad() async throws {
             let engine = ArchiveXadEngine()
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             let result = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
@@ -1097,7 +1099,7 @@ extension AllCoreTests {
 
         @Test func loadArchive7zViaXad() async throws {
             let engine = ArchiveXadEngine()
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.7z")
 
             let result = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
@@ -1107,7 +1109,7 @@ extension AllCoreTests {
 
         @Test func loadArchiveCabViaXad() async throws {
             let engine = ArchiveXadEngine()
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.cab")
 
             let result = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
@@ -1120,7 +1122,7 @@ extension AllCoreTests {
         // an archive with D directories reported D bytes short.
         @Test func loadArchiveViaXadReportsCorrectTotalSizeWithDirectories() async throws {
             let engine = ArchiveXadEngine()
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             let result = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
@@ -1145,7 +1147,7 @@ extension AllCoreTests {
 
         @Test func extractSingleFileViaXad() async throws {
             let engine = ArchiveXadEngine()
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             let loadResult = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
@@ -1172,7 +1174,7 @@ extension AllCoreTests {
         // XAD can't silently regress. Same fixture as the 7-Zip test.
         @Test func extractionPreservesSymlinksAndExecBitViaXad() async throws {
             let engine = ArchiveXadEngine()
-            let zipFolder = Bundle.module.url(forResource: "zip", withExtension: nil)!
+            let zipFolder = Bundle.module.url(forResource: "zip", withExtension: nil, subdirectory: "TestArchives")!
             let url = zipFolder.appendingPathComponent("appbundle.zip")
 
             let loadResult = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
@@ -1204,7 +1206,7 @@ extension AllCoreTests {
 
         @Test func extractDirectoryItemViaXad() async throws {
             let engine = ArchiveXadEngine()
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             let loadResult = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
@@ -1232,7 +1234,7 @@ extension AllCoreTests {
 
         @Test func fullExtractionViaXad() async throws {
             let engine = ArchiveXadEngine()
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -1271,13 +1273,14 @@ extension AllCoreTests {
 // MARK: - 3. ArchiveSwcEngine Tests
 
 extension AllCoreTests {
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveSwcEngineTests {
 
         // MARK: loadArchive
 
         @Test func loadArchiveTarLz4() async throws {
             let engine = ArchiveSwcEngine()
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.tar.lz4")
 
             let result = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
@@ -1290,7 +1293,7 @@ extension AllCoreTests {
 
         @Test func loadArchiveTlz4() async throws {
             let engine = ArchiveSwcEngine()
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.tlz4")
 
             let result = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
@@ -1311,7 +1314,7 @@ extension AllCoreTests {
             let ext = arg.0
             let expectedName = arg.1
             let engine = ArchiveSwcEngine()
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.\(ext)")
 
             let result = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
@@ -1324,7 +1327,7 @@ extension AllCoreTests {
 
         @Test func extractFromTarLz4() async throws {
             let engine = ArchiveSwcEngine()
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.tar.lz4")
 
             let loadResult = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
@@ -1351,7 +1354,7 @@ extension AllCoreTests {
 
         @Test func fullExtractionSwc() async throws {
             let engine = ArchiveSwcEngine()
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.tar.lz4")
 
             let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -1390,13 +1393,14 @@ extension AllCoreTests {
 // MARK: - 4. ArchiveExtractor Tests
 
 extension AllCoreTests {
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveExtractorTests {
 
         // MARK: extract(batch:)
 
         @Test func extractSingleBatch() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -1426,7 +1430,7 @@ extension AllCoreTests {
 
         @Test func extractBatchesToDestination() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -1464,7 +1468,7 @@ extension AllCoreTests {
 
         @Test func extractAllToDestination() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -1491,7 +1495,7 @@ extension AllCoreTests {
 
         @Test func extractBatchWithNoItemsThrows() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -1586,6 +1590,7 @@ extension AllCoreTests {
 // MARK: - 6. Password-Protected Archive Tests
 
 extension AllCoreTests {
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct PasswordProtectedArchiveTests {
 
         // MARK: 7zip engine with password
@@ -1595,7 +1600,7 @@ extension AllCoreTests {
             // Was defaultArchive_password.zip, whose password nobody knows —
             // these tests only ever "passed" because a wrong password used to
             // write empty files and report success. Fixture since deleted.
-            let zipFolder = Bundle.module.url(forResource: "password", withExtension: nil)!
+            let zipFolder = Bundle.module.url(forResource: "password", withExtension: nil, subdirectory: "TestArchives")!
             let url = zipFolder.appendingPathComponent("zip_zipcrypto.zip")
 
             state.passwordProvider = { _ in
@@ -1614,7 +1619,7 @@ extension AllCoreTests {
             // Was defaultArchive_password.zip, whose password nobody knows —
             // these tests only ever "passed" because a wrong password used to
             // write empty files and report success. Fixture since deleted.
-            let zipFolder = Bundle.module.url(forResource: "password", withExtension: nil)!
+            let zipFolder = Bundle.module.url(forResource: "password", withExtension: nil, subdirectory: "TestArchives")!
             let url = zipFolder.appendingPathComponent("zip_zipcrypto.zip")
 
             state.passwordProvider = { _ in
@@ -1638,7 +1643,7 @@ extension AllCoreTests {
             // Was defaultArchive_password.zip, whose password nobody knows —
             // these tests only ever "passed" because a wrong password used to
             // write empty files and report success. Fixture since deleted.
-            let zipFolder = Bundle.module.url(forResource: "password", withExtension: nil)!
+            let zipFolder = Bundle.module.url(forResource: "password", withExtension: nil, subdirectory: "TestArchives")!
             let url = zipFolder.appendingPathComponent("zip_zipcrypto.zip")
 
             state.passwordProvider = { _ in
@@ -1659,7 +1664,7 @@ extension AllCoreTests {
             // Was defaultArchive_password.zip, whose password nobody knows —
             // these tests only ever "passed" because a wrong password used to
             // write empty files and report success. Fixture since deleted.
-            let zipFolder = Bundle.module.url(forResource: "password", withExtension: nil)!
+            let zipFolder = Bundle.module.url(forResource: "password", withExtension: nil, subdirectory: "TestArchives")!
             let url = zipFolder.appendingPathComponent("zip_zipcrypto.zip")
 
             // Load archive to get entries (loading does not need password for zip)
@@ -1688,7 +1693,7 @@ extension AllCoreTests {
             // Was defaultArchive_password.zip, whose password nobody knows —
             // these tests only ever "passed" because a wrong password used to
             // write empty files and report success. Fixture since deleted.
-            let zipFolder = Bundle.module.url(forResource: "password", withExtension: nil)!
+            let zipFolder = Bundle.module.url(forResource: "password", withExtension: nil, subdirectory: "TestArchives")!
             let url = zipFolder.appendingPathComponent("zip_zipcrypto.zip")
 
             let loadResult = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
