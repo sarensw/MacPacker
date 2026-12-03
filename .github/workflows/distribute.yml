@@ -63,12 +63,11 @@ jobs:
       # is ticked on a manual run.
       force: ${{ inputs.force || false }}
 
-      # All jobs shall run on GitHub infrastructure, not LeanBytes infrastructure
-      runs-on-prepare:          '"macos-26"'
-      runs-on-build-mac-direct: '"macos-26"'
-      runs-on-build-mac-store:  '"macos-26"'
-      runs-on-test:             '"macos-26"'
-      runs-on-publish:          '"macos-26"'
+      runs-on-prepare:          '["self-hosted","lb_27_xcode"]'
+      runs-on-build-mac-direct: '["self-hosted","lb_27_xcode"]'
+      runs-on-build-mac-store:  '["self-hosted","lb_27_xcode"]'
+      runs-on-test:             '["self-hosted","lb_27_xcode"]'
+      runs-on-publish:          '["self-hosted","lb_27_xcode"]'
 
       artifact-retention-days: 90   # test results; build artifacts stay one day on a public repo
 
@@ -81,7 +80,7 @@ jobs:
       run-tests: true
       test-runner: swift
       swift-package-path: Modules
-      # The Swift tests check their archives against the current 7-Zip (`7zz`);
-      # the runner image ships only p7zip 17.05 as `7z`. Installed through the
-      # shared pre-build hook, so nothing app-specific lives in workflows-apple.
+      # The Swift tests check their archives against the current 7-Zip (`7zz`),
+      # installed through the shared pre-build hook, so nothing app-specific
+      # lives in workflows-apple.
       pre-build-script: .ci/install-sevenzip.sh

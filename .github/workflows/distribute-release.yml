@@ -54,11 +54,10 @@ jobs:
       # secrets above stay listed: GitHub hands an environment secret on only by name.
       environment: release
 
-      # All jobs shall run on GitHub infrastructure, not LeanBytes infrastructure
-      runs-on-prepare:          '"macos-26"'
-      runs-on-build-mac-direct: '"macos-26"'
-      runs-on-build-mac-store:  '"macos-26"'
-      runs-on-publish:          '"macos-26"'
+      runs-on-prepare:          '["self-hosted","lb_27_xcode"]'
+      runs-on-build-mac-direct: '["self-hosted","lb_27_xcode"]'
+      runs-on-build-mac-store:  '["self-hosted","lb_27_xcode"]'
+      runs-on-publish:          '["self-hosted","lb_27_xcode"]'
 
       # New Sparkle items download from the GitHub Release, not S3, which charges
       # for data out (#387). The appcast stays on S3: SUFeedURL is built into
