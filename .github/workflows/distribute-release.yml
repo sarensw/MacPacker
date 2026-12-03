@@ -1,4 +1,4 @@
-# ── Per-app release shell (workflows-apple v0.6.13, product-file model) ───────
+# ── Per-app release shell (workflows-apple v0.6.14, product-file model) ───────
 # Fires on a version tag. The orchestrator parses the tag → the target product,
 # validates the version against that product's inline changelog, then builds its
 # Direct and App Store legs from that commit with one build number. Direct goes
@@ -8,7 +8,7 @@
 # The GH Release comes before the appcast, because new Sparkle items download
 # from it. If a run fails after the release exists, re-run the failed job.
 #
-# Cross-account (sarensw/MacPacker → LeanBytes/workflows-apple): `secrets: inherit`
+# Cross-account (MacPacker/MacPacker → LeanBytes/workflows-apple): `secrets: inherit`
 # forwards nothing across accounts, so the map stays explicit. No JIRA_API_TOKEN
 # here — the release orchestrator does not declare it (passing an undeclared
 # secret is a hard workflow error) and release runs no tests.
@@ -30,8 +30,8 @@ permissions:
 jobs:
   release:
     # Make sure the release job only runs in our own repo, not any fork repo.
-    if: github.repository == 'sarensw/MacPacker'
-    uses: LeanBytes/workflows-apple/.github/workflows/distribute-release.yml@v0.6.13
+    if: github.repository == 'MacPacker/MacPacker'
+    uses: LeanBytes/workflows-apple/.github/workflows/distribute-release.yml@v0.6.14
     secrets:
       DEVELOPER_ID_P12_BASE64:        ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
       DEVELOPER_ID_PASSWORD:          ${{ secrets.DEVELOPER_ID_PASSWORD }}
@@ -49,6 +49,11 @@ jobs:
       # The private test archives (`update = none` in .gitmodules).
       SUBMODULES_TOKEN:               ${{ secrets.SUBMODULES_TOKEN }}
     with:
+      # The build and publish jobs run in the `release` environment, which holds
+      # the signing secrets and serves only main and the release tags. The
+      # secrets above stay listed: GitHub hands an environment secret on only by name.
+      environment: release
+
       # All jobs shall run on GitHub infrastructure, not LeanBytes infrastructure
       runs-on-prepare:          '"macos-26"'
       runs-on-build-mac-direct: '"macos-26"'
