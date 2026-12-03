@@ -1,4 +1,4 @@
-# ── Per-app distribute shell (workflows-apple v0.6.13, product-file model) ────
+# ── Per-app distribute shell (workflows-apple v0.6.14, product-file model) ────
 # Fires on push to main. The orchestrator discovers Config/products/*.json and
 # builds each product whose OWN file changed and whose version is still
 # unreleased: Direct to the Sparkle beta feed (primary MacPacker → bare
@@ -34,7 +34,7 @@ jobs:
     # Make sure this job only runs in our own repo, not any fork repo. A manual
     # run from any branch but main would publish that branch as a beta.
     if: github.repository == 'MacPacker/MacPacker' && github.ref == 'refs/heads/main'
-    uses: LeanBytes/workflows-apple/.github/workflows/distribute.yml@v0.6.13
+    uses: LeanBytes/workflows-apple/.github/workflows/distribute.yml@v0.6.14
     secrets:
       DEVELOPER_ID_P12_BASE64:        ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
       DEVELOPER_ID_PASSWORD:          ${{ secrets.DEVELOPER_ID_PASSWORD }}
@@ -54,6 +54,11 @@ jobs:
       # The run-tests gate files a ticket when the suite fails.
       JIRA_API_TOKEN:                 ${{ secrets.JIRA_API_TOKEN }}
     with:
+      # The build and publish jobs run in the `release` environment, which holds
+      # the signing secrets and serves only main and the release tags. The
+      # secrets above stay listed: GitHub hands an environment secret on only by name.
+      environment: release
+
       # false on a push (the input does not exist there), true only when the box
       # is ticked on a manual run.
       force: ${{ inputs.force || false }}

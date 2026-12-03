@@ -1,11 +1,13 @@
-# ── Per-app PR shell (workflows-apple v0.6.13, product-file model) ────────────
+# ── Per-app PR shell (workflows-apple v0.6.14, product-file model) ────────────
 # Trigger-only: the orchestrator discovers every Config/products/<id>.json and
 # compiles every leg (unsigned, fork-PR safe), then runs the Swift package
 # tests. Identity + channels live in the product files, not here.
 #
 # Runs on GitHub-hosted runners by design: MacPacker is a PUBLIC repo, and
 # pointing a public-repo PR build at a self-hosted runner would let fork PRs
-# execute arbitrary code on that machine.
+# execute arbitrary code on that machine. No `environment` either: the signing
+# secrets live in the `release` environment, which serves only main and the
+# release tags.
 # ─────────────────────────────────────────────────────────────────────────────
 name: Distribute PR
 
@@ -18,7 +20,7 @@ permissions:
 
 jobs:
   pr:
-    uses: LeanBytes/workflows-apple/.github/workflows/distribute-pr.yml@v0.6.13
+    uses: LeanBytes/workflows-apple/.github/workflows/distribute-pr.yml@v0.6.14
     secrets:
       # The private test archives (`update = none` in .gitmodules). A fork PR
       # gets no secrets: it skips them, compiles, and fails the tests that need them.
