@@ -196,6 +196,35 @@
                 "cs": "Obrazy disků a balíčky uvnitř archivu se otevřou prázdné"
             },
             "issues": ["453"]
+          },
+          {
+            "type": "fix",
+            "title": {
+                "en": "Reject text files mislabeled as ZIP",
+                "zh-Hans": "拒绝错误标记为 ZIP 的文本文件",
+                "fr": "Rejeter les fichiers texte faussement nommés ZIP",
+                "de": "Falsch als ZIP benannte Textdateien ablehnen",
+                "it": "Rifiutare file di testo erroneamente chiamati ZIP",
+                "ja": "誤って ZIP と名付けられたテキストファイルを拒否",
+                "fa": "رد کردن فایل‌های متنی با برچسب اشتباه ZIP",
+                "pl": "Odrzucanie plików tekstowych błędnie oznaczonych jako ZIP",
+                "pt-BR": "Rejeitar arquivos de texto marcados por engano como ZIP",
+                "ru": "Отклонение текстовых файлов, ошибочно названных ZIP",
+                "uk": "Відхилення текстових файлів, помилково названих ZIP",
+                "es-MX": "Rechazar archivos de texto nombrados por error como ZIP",
+                "ko": "ZIP으로 잘못 표시된 텍스트 파일 거부",
+                "nl": "Tekstbestanden met onjuiste ZIP-extensie weigeren",
+                "tr": "Yanlışlıkla ZIP olarak adlandırılan metin dosyalarını reddetme",
+                "vi": "Từ chối tệp văn bản bị gắn nhầm là ZIP",
+                "ar": "رفض الملفات النصية المُسمّاة خطأً بصيغة ZIP",
+                "ca": "Rebutjar fitxers de text etiquetats per error com a ZIP",
+                "el": "Απόρριψη αρχείων κειμένου με εσφαλμένη ένδειξη ZIP",
+                "nb": "Avvis tekstfiler som feilaktig er merket som ZIP",
+                "zh-TW": "拒絕誤標為 ZIP 的文字檔",
+                "hi": "गलती से ZIP के रूप में लेबल की गई टेक्स्ट फ़ाइलें अस्वीकार करें",
+                "cs": "Odmítnutí textových souborů chybně označených jako ZIP"
+            },
+            "issues": ["430"]
           }
         ]
       },

@@ -43,7 +43,8 @@ void sz_force_utf8_paths(void);
 // Defined in sevenzip_bridge.cpp -- opens a stream with the handler the read
 // side picks, so a save changes the archive the window listed.
 HRESULT sz_open_stream(IInStream *stream, CMyComPtr<IInArchive> &archiveOut,
-                       std::string &formatOut, IArchiveOpenCallback *callback);
+                       std::string &formatOut, IArchiveOpenCallback *callback,
+                       const UString &sourceName);
 
 // --- GUIDs ---
 
@@ -601,7 +602,8 @@ int sz_update_archive(
             // that handler for IOutArchive.
             CInFileStream *fs = new CInFileStream;
             inFileStream = fs;
-            FString fpath = us2fs(UTF8ToUString(source_path));
+            const UString sourceName = UTF8ToUString(source_path);
+            FString fpath = us2fs(sourceName);
             if (!fs->Open(fpath)) {
                 if (error_out) *error_out = makeCError(
                     std::string("Cannot open source archive: ") + source_path);
@@ -610,7 +612,7 @@ int sz_update_archive(
 
             CMyComPtr<IArchiveOpenCallback> openCallback(new CSourceOpenCallback(source_password));
             std::string sourceFormat;
-            if (sz_open_stream(inFileStream, inArchive, sourceFormat, openCallback) != S_OK) {
+            if (sz_open_stream(inFileStream, inArchive, sourceFormat, openCallback, sourceName) != S_OK) {
                 if (error_out) *error_out = makeCError(
                     std::string("Failed to open source archive (no format matched): ") + source_path);
                 return 1;
