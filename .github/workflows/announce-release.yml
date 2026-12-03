@@ -1,6 +1,7 @@
 # ── Announce releases on Discord ──────────────────────────────────────────────
 # Posts the notes of every new release, beta or final, to the Discord
-# announcements channel. The webhook lives in the DISCORD_WEBHOOK_URL secret.
+# announcements channel. The webhook lives in the DISCORD_WEBHOOK_URL secret of
+# the `release` environment.
 #
 # Not `on: release`: Distribute and Distribute Release create the GH Release
 # with GITHUB_TOKEN, and GITHUB_TOKEN events start no workflows. So this runs
@@ -22,8 +23,10 @@ permissions:
 
 jobs:
   discord:
-    if: github.repository == 'sarensw/MacPacker' && github.event.workflow_run.conclusion == 'success'
+    if: github.repository == 'MacPacker/MacPacker' && github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    # For DISCORD_WEBHOOK_URL. A workflow_run runs on main, which the environment allows.
+    environment: release
     steps:
       - name: Post the release notes to Discord
         env:

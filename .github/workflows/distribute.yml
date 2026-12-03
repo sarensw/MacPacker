@@ -1,4 +1,4 @@
-# ── Per-app distribute shell (workflows-apple v0.6.13, product-file model) ────
+# ── Per-app distribute shell (workflows-apple v0.6.14, product-file model) ────
 # Fires on push to main. The orchestrator discovers Config/products/*.json and
 # builds each product whose OWN file changed and whose version is still
 # unreleased: Direct to the Sparkle beta feed (primary MacPacker → bare
@@ -10,7 +10,7 @@
 # bump, or to reship the same code. It never overrides "already released": a
 # released version needs a new changelog version first.
 #
-# Cross-account (sarensw/MacPacker → LeanBytes/workflows-apple): `secrets: inherit`
+# Cross-account (MacPacker/MacPacker → LeanBytes/workflows-apple): `secrets: inherit`
 # forwards nothing across accounts, so the map stays explicit.
 # ─────────────────────────────────────────────────────────────────────────────
 name: Distribute
@@ -33,8 +33,8 @@ jobs:
   distribute:
     # Make sure this job only runs in our own repo, not any fork repo. A manual
     # run from any branch but main would publish that branch as a beta.
-    if: github.repository == 'sarensw/MacPacker' && github.ref == 'refs/heads/main'
-    uses: LeanBytes/workflows-apple/.github/workflows/distribute.yml@v0.6.13
+    if: github.repository == 'MacPacker/MacPacker' && github.ref == 'refs/heads/main'
+    uses: LeanBytes/workflows-apple/.github/workflows/distribute.yml@v0.6.14
     secrets:
       DEVELOPER_ID_P12_BASE64:        ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
       DEVELOPER_ID_PASSWORD:          ${{ secrets.DEVELOPER_ID_PASSWORD }}
@@ -54,16 +54,20 @@ jobs:
       # The run-tests gate files a ticket when the suite fails.
       JIRA_API_TOKEN:                 ${{ secrets.JIRA_API_TOKEN }}
     with:
+      # The build and publish jobs run in the `release` environment, which holds
+      # the signing secrets and serves only main and the release tags. The
+      # secrets above stay listed: GitHub hands an environment secret on only by name.
+      environment: release
+
       # false on a push (the input does not exist there), true only when the box
       # is ticked on a manual run.
       force: ${{ inputs.force || false }}
 
-      # All jobs shall run on GitHub infrastructure, not LeanBytes infrastructure
-      runs-on-prepare:          '"macos-26"'
-      runs-on-build-mac-direct: '"macos-26"'
-      runs-on-build-mac-store:  '"macos-26"'
-      runs-on-test:             '"macos-26"'
-      runs-on-publish:          '"macos-26"'
+      runs-on-prepare:          '["self-hosted","lb_27_xcode"]'
+      runs-on-build-mac-direct: '["self-hosted","lb_27_xcode"]'
+      runs-on-build-mac-store:  '["self-hosted","lb_27_xcode"]'
+      runs-on-test:             '["self-hosted","lb_27_xcode"]'
+      runs-on-publish:          '["self-hosted","lb_27_xcode"]'
 
       artifact-retention-days: 90   # test results; build artifacts stay one day on a public repo
 
@@ -76,7 +80,7 @@ jobs:
       run-tests: true
       test-runner: swift
       swift-package-path: Modules
-      # The Swift tests check their archives against the current 7-Zip (`7zz`);
-      # the runner image ships only p7zip 17.05 as `7z`. Installed through the
-      # shared pre-build hook, so nothing app-specific lives in workflows-apple.
+      # The Swift tests check their archives against the current 7-Zip (`7zz`),
+      # installed through the shared pre-build hook, so nothing app-specific
+      # lives in workflows-apple.
       pre-build-script: .ci/install-sevenzip.sh

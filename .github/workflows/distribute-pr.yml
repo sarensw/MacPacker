@@ -1,11 +1,10 @@
-# ── Per-app PR shell (workflows-apple v0.6.13, product-file model) ────────────
+# ── Per-app PR shell (workflows-apple v0.6.14, product-file model) ────────────
 # Trigger-only: the orchestrator discovers every Config/products/<id>.json and
 # compiles every leg (unsigned, fork-PR safe), then runs the Swift package
 # tests. Identity + channels live in the product files, not here.
 #
-# Runs on GitHub-hosted runners by design: MacPacker is a PUBLIC repo, and
-# pointing a public-repo PR build at a self-hosted runner would let fork PRs
-# execute arbitrary code on that machine.
+# No `environment`: the signing secrets live in the `release` environment,
+# which serves only main and the release tags.
 # ─────────────────────────────────────────────────────────────────────────────
 name: Distribute PR
 
@@ -18,16 +17,15 @@ permissions:
 
 jobs:
   pr:
-    uses: LeanBytes/workflows-apple/.github/workflows/distribute-pr.yml@v0.6.13
+    uses: LeanBytes/workflows-apple/.github/workflows/distribute-pr.yml@v0.6.14
     secrets:
       # The private test archives (`update = none` in .gitmodules). A fork PR
       # gets no secrets: it skips them, compiles, and fails the tests that need them.
       SUBMODULES_TOKEN: ${{ secrets.SUBMODULES_TOKEN }}
     with:
-      # All jobs shall run on GitHub infrastructure, not LeanBytes infrastructure
-      runs-on-discover: '"macos-26"'
-      runs-on-build:    '"macos-26"'
-      runs-on-test:     '"macos-26"'
+      runs-on-discover: '["self-hosted","lb_27_xcode"]'
+      runs-on-build:    '["self-hosted","lb_27_xcode"]'
+      runs-on-test:     '["self-hosted","lb_27_xcode"]'
 
       artifact-retention-days: 90   # test results
 
@@ -38,7 +36,7 @@ jobs:
       run-tests: true
       test-runner: swift
       swift-package-path: Modules
-      # The Swift tests check their archives against the current 7-Zip (`7zz`);
-      # the runner image ships only p7zip 17.05 as `7z`. Installed through the
-      # shared pre-build hook, so nothing app-specific lives in workflows-apple.
+      # The Swift tests check their archives against the current 7-Zip (`7zz`),
+      # installed through the shared pre-build hook, so nothing app-specific
+      # lives in workflows-apple.
       pre-build-script: .ci/install-sevenzip.sh

@@ -198,6 +198,35 @@
             "issues": ["453"]
           },
           {
+            "type": "core",
+            "title": {
+                "en": "Improved build and release process",
+                "zh-Hans": "改进构建和发布流程",
+                "fr": "Compilation et publication améliorées",
+                "de": "Verbesserter Build- und Release-Prozess",
+                "it": "Compilazione e rilascio migliorati",
+                "ja": "ビルドとリリースのプロセスを改善",
+                "fa": "بهبود فرایند ساخت و انتشار",
+                "pl": "Ulepszony proces kompilacji i wydawania",
+                "pt-BR": "Compilação e publicação aprimoradas",
+                "ru": "Улучшенный процесс сборки и выпуска",
+                "uk": "Покращений процес збирання та випуску",
+                "es-MX": "Compilación y publicación mejoradas",
+                "ko": "빌드 및 릴리스 프로세스 개선",
+                "nl": "Verbeterd build- en releaseproces",
+                "tr": "Geliştirilmiş derleme ve yayınlama süreci",
+                "vi": "Cải thiện quy trình xây dựng và phát hành",
+                "ar": "عملية بناء وإصدار محسّنة",
+                "ca": "Compilació i publicació millorades",
+                "el": "Βελτιωμένη διαδικασία δόμησης και έκδοσης",
+                "nb": "Forbedret bygge- og utgivelsesprosess",
+                "zh-TW": "改善建置與發行流程",
+                "hi": "बेहतर बिल्ड और रिलीज़ प्रक्रिया",
+                "cs": "Vylepšený proces sestavení a vydávání"
+            },
+            "issues": ["458"]
+          },
+          {
             "type": "fix",
             "title": {
                 "en": "Reject text files mislabeled as ZIP",
