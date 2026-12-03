@@ -268,6 +268,7 @@ extension AllCoreTests {
 
     // MARK: - 6. CacheCleaner
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct CacheCleanerTests {
 
         /// A cache of the test's own: other test runs on this Mac may be
@@ -383,7 +384,7 @@ extension AllCoreTests {
             let before = launchFolderContents()
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
 
-            state.open(url: Bundle.module.url(forResource: "damaged", withExtension: nil)!
+            state.open(url: Bundle.module.url(forResource: "damaged", withExtension: nil, subdirectory: "TestArchives")!
                 .appendingPathComponent("crc.tar.gz"))
             try await state.openTask?.value
 
@@ -397,7 +398,7 @@ extension AllCoreTests {
             let before = launchFolderContents()
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
 
-            state.open(url: Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            state.open(url: Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
                 .appendingPathComponent("defaultArchive.tar.gz"))
             state.clean()
             try await state.openTask?.value
@@ -573,12 +574,13 @@ extension AllCoreTests {
 
     // MARK: - 9. ArchiveTypeDetector
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveTypeDetectorTests {
 
         @Test func detectForZipFileReturnsZip() {
             let catalog = ArchiveTypeCatalog()
             let detector = ArchiveTypeDetector(catalog: catalog)
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             let result = detector.detect(for: url)
@@ -664,7 +666,7 @@ extension AllCoreTests {
         @Test func detectByMagicNumberWithTestArchive() {
             let catalog = ArchiveTypeCatalog()
             let detector = ArchiveTypeDetector(catalog: catalog)
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             let result = detector.detectByMagicNumber(for: url)

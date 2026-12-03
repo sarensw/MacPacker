@@ -285,6 +285,7 @@ extension AllCoreTests {
 
     // MARK: - Engine progress (7zip bridge callback)
 
+    @Suite(.enabled(if: testArchivesAvailable))
     struct EngineProgressTests {
 
         private final class ProgressCollector: @unchecked Sendable {
@@ -309,7 +310,7 @@ extension AllCoreTests {
 
         @Test func sevenZipExtractReportsByteProgress() async throws {
             let engine = Archive7ZipEngine()
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
             let load = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
             let files = load.items.values.filter { $0.type == .file }
@@ -341,7 +342,7 @@ extension AllCoreTests {
 
         @Test func xadExtractReportsByteProgress() async throws {
             let engine = ArchiveXadEngine()
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
             let load = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
             let files = load.items.values.filter { $0.type == .file && $0.uncompressedSize > 0 }
@@ -371,7 +372,7 @@ extension AllCoreTests {
 
         @Test func xadAbortFromProgressCancelsExtraction() async throws {
             let engine = ArchiveXadEngine()
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
             let load = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
             let files = load.items.values.filter { $0.type == .file && $0.uncompressedSize > 0 }
@@ -392,7 +393,7 @@ extension AllCoreTests {
 
         @Test func abortFromProgressCancelsExtraction() async throws {
             let engine = Archive7ZipEngine()
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
             let load = try await engine.loadArchive(url: url, passwordResolver: { _ in nil })
             let files = load.items.values.filter { $0.type == .file }
@@ -414,11 +415,12 @@ extension AllCoreTests {
 
     // MARK: - ArchiveState extraction reports jobs
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveStateExtractProgressTests {
 
         private func openedState() async throws -> ArchiveState {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
             state.open(url: url)
             try await state.openTask?.value

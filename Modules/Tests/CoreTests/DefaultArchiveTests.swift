@@ -10,6 +10,7 @@ import Testing
 @testable import Core
 
 extension AllCoreTests {
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct DefaultArchiveTests {
         
         @Test("Test all defaultArchives on SWC", arguments: [
@@ -22,7 +23,7 @@ extension AllCoreTests {
             let id = arg.1
             let folderEntries = arg.2
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelectorSwc())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             
             let url = folderURL.appendingPathComponent("defaultArchive.\(ext)")
             
@@ -86,7 +87,7 @@ extension AllCoreTests {
             let entries = arg.2
             let rootChildren = arg.3
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             
             let url = folderURL.appendingPathComponent("defaultArchive.\(ext)")
             
@@ -112,7 +113,7 @@ extension AllCoreTests {
         ])
         func debListsItsMembers(arg: (String, [String])) async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let url = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let url = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
                 .appendingPathComponent(arg.0)
 
             state.open(url: url)
@@ -130,7 +131,7 @@ extension AllCoreTests {
         ])
         func aDebsPayloadOpens(arg: (String, String)) async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let url = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let url = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
                 .appendingPathComponent(arg.0)
 
             state.open(url: url)
@@ -158,7 +159,7 @@ extension AllCoreTests {
         ])
         func namelessEntryIsNamedAfterTheArchive(arg: (String, String)) async throws {
             let parts = arg.0.split(separator: "/")
-            let url = Bundle.module.url(forResource: String(parts[0]), withExtension: nil)!
+            let url = Bundle.module.url(forResource: String(parts[0]), withExtension: nil, subdirectory: "TestArchives")!
                 .appendingPathComponent(String(parts[1]))
 
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
@@ -178,7 +179,7 @@ extension AllCoreTests {
         @Test(arguments: ["tar.zst", "tzst"])
         func aZstandardTarballExtracts(ext: String) async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let url = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let url = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
                 .appendingPathComponent("defaultArchive.\(ext)")
             state.open(url: url)
             try await state.openTask?.value
@@ -207,7 +208,7 @@ extension AllCoreTests {
             let selector: any ArchiveEngineSelectorProtocol = engine == .xad
                 ? ArchiveEngineSelectorXad() : ArchiveEngineSelector7zip()
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: selector)
-            let url = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let url = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
                 .appendingPathComponent("defaultArchive-dotslash.tar")
 
             state.open(url: url)
@@ -230,7 +231,7 @@ extension AllCoreTests {
             let ext = arg.0
             let id = arg.1
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelectorXad())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             
             let url = folderURL.appendingPathComponent("defaultArchive.\(ext)")
             

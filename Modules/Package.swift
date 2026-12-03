@@ -453,24 +453,12 @@ let package = Package(
                 .product(name: "tb", package: "TailBeatKit")
             ],
             resources: [
-                // The payload every defaultArchive.* (and every password fixture)
-                // packs, so tests can assert extracted bytes against the source.
-                .copy("TestArchives/defaultArchiveContent"),
-                .copy("TestArchives/defaultArchives"),
-                .copy("TestArchives/lha_lzh"),
-                .copy("TestArchives/lzx"),
-                .copy("TestArchives/stuffit"),
-                .copy("TestArchives/zip"),
-                .copy("TestArchives/sevenzip"),
-                .copy("TestArchives/nested"),
-                .copy("TestArchives/pkg"),
-                .copy("TestArchives/password"),
-                .copy("TestArchives/compressed"),
-                .copy("TestArchives/encodings"),
-                .copy("TestArchives/damaged"),
-                // One app bundle per archiver, so extraction can be checked against
-                // files nobody here tailored to it.
-                .copy("TestArchives/archivers")
+                // A few formats kept in this repository, so every clone tests them.
+                .copy("SmokeArchives"),
+                // The MacPacker-TestArchives submodule, as one folder: where it is
+                // not checked out, the folder is empty, and the tests that need it
+                // (`subdirectory: "TestArchives"`) are skipped (`testArchivesAvailable`).
+                .copy("TestArchives")
             ]
         )
     ]

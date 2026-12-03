@@ -12,6 +12,7 @@ import Testing
 // MARK: - Extracting a selected folder to a destination
 
 extension AllCoreTests {
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct FolderExtractionTests {
 
         // Regression for #175: selecting a macOS `.app` inside a Finder-compressed
@@ -30,7 +31,7 @@ extension AllCoreTests {
         // repeat across depths.
         @Test func extractAppBundleFolderKeepsBundleIntact() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let zipFolder = Bundle.module.url(forResource: "zip", withExtension: nil)!
+            let zipFolder = Bundle.module.url(forResource: "zip", withExtension: nil, subdirectory: "TestArchives")!
             let url = zipFolder.appendingPathComponent("minimalApp.zip")
 
             state.open(url: url)
@@ -98,7 +99,7 @@ extension AllCoreTests {
         // `nestedFolders.zip` is four plain levels deep with no bundle in sight.
         @Test func extractNestedFolderKeepsHierarchy() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let zipFolder = Bundle.module.url(forResource: "zip", withExtension: nil)!
+            let zipFolder = Bundle.module.url(forResource: "zip", withExtension: nil, subdirectory: "TestArchives")!
             let url = zipFolder.appendingPathComponent("nestedFolders.zip")
 
             state.open(url: url)
@@ -138,7 +139,7 @@ extension AllCoreTests {
         // the user a `folder/` they never asked for.
         @Test func extractNestedFileDropsItsAncestorFolders() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -267,7 +268,7 @@ extension AllCoreTests {
         ) async throws -> (ArchiveState, ArchiveItem) {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: reader.selector)
             state.progressCenter = ExtractionProgressCenter()
-            let zipFolder = Bundle.module.url(forResource: "zip", withExtension: nil)!
+            let zipFolder = Bundle.module.url(forResource: "zip", withExtension: nil, subdirectory: "TestArchives")!
 
             state.open(url: zipFolder.appendingPathComponent("noFolderEntries.zip"))
             try await state.openTask?.value

@@ -847,7 +847,7 @@ extension AllCoreTests {
         /// #251 G2, G5. A rar inside the zip can't take a file: its row fades
         /// while a file is over the list, refuses the drop, doesn't open on
         /// hover, and the status bar names it. The other rows take the file.
-        @Test func aRowThatCantTakeTheFileFadesAndRefusesIt() async throws {
+        @Test(.enabled(if: testArchivesAvailable)) func aRowThatCantTakeTheFileFadesAndRefusesIt() async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let outer = try copyOfFixture("nested", "rarInZip.zip", in: dir)
@@ -912,7 +912,7 @@ extension AllCoreTests {
         /// #251 G2. A drag never asks for a password: an archive inside that
         /// needs one stays closed, shows no alert, and the status bar says a
         /// drop asks for it.
-        @Test func aDragOpensNoArchiveThatNeedsItsPassword() async throws {
+        @Test(.enabled(if: testArchivesAvailable)) func aDragOpensNoArchiveThatNeedsItsPassword() async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let (state, locked) = try await openLockedInside(in: dir)
@@ -934,7 +934,7 @@ extension AllCoreTests {
 
         /// #251 G2. Dropped on, it asks for the password after the drop, and
         /// the file goes in; Cancel adds nothing.
-        @Test func aDropOnALockedArchiveAsksAfterTheDrop() async throws {
+        @Test(.enabled(if: testArchivesAvailable)) func aDropOnALockedArchiveAsksAfterTheDrop() async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let (state, locked) = try await openLockedInside(in: dir)
@@ -961,7 +961,7 @@ extension AllCoreTests {
         /// silent open of it is still running asks for the password all the
         /// same, and the file goes in. Both opens running at once, the drop's
         /// lost its leave to ask: the app test saw no prompt.
-        @Test func aDropWhileTheHoverStillOpensTheArchiveAsks() async throws {
+        @Test(.enabled(if: testArchivesAvailable)) func aDropWhileTheHoverStillOpensTheArchiveAsks() async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let (state, locked) = try await openLockedInside(in: dir)
@@ -985,7 +985,7 @@ extension AllCoreTests {
         /// of an archive inside runs, as the preview's, is asked for all the
         /// same. The silence was the whole window's: the preview got neither a
         /// prompt nor a password.
-        @Test func aPasswordAskedForWhileAHoverOpensIsAsked() async throws {
+        @Test(.enabled(if: testArchivesAvailable)) func aPasswordAskedForWhileAHoverOpensIsAsked() async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let (state, locked) = try await openLockedInside(in: dir)
@@ -1161,7 +1161,7 @@ extension AllCoreTests {
         /// #450. One that can't be written, as a rar, takes no file, as one that
         /// is in the archive: it fades, refuses the drop, and the status bar
         /// names it.
-        @Test func anUnsavedArchiveThatCantBeWrittenRefusesADrop() async throws {
+        @Test(.enabled(if: testArchivesAvailable)) func anUnsavedArchiveThatCantBeWrittenRefusesADrop() async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let state = try await openArchive(in: dir)
@@ -1302,7 +1302,7 @@ extension AllCoreTests {
 
         /// #251 G2. A read-only archive leaves a dropped file to the window,
         /// whose one card opens it; an editable one's list takes it.
-        @Test func onlyAnEditableArchivesListTakesDrops() async throws {
+        @Test(.enabled(if: testArchivesAvailable)) func onlyAnEditableArchivesListTakesDrops() async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let zip = try await openArchive(in: dir)

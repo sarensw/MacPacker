@@ -14,6 +14,7 @@ import Testing
 
 extension AllCoreTests {
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct UnsavedFilesTests {
 
         // MARK: Fixtures
@@ -277,7 +278,7 @@ extension AllCoreTests {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let state = try await open(.opened, in: dir)
-            let image = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let image = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
                 .appendingPathComponent("defaultArchive.dmg")
             #expect(await state.add(url: image).value)
             let item = try row("defaultArchive.dmg", in: state)
@@ -285,7 +286,7 @@ extension AllCoreTests {
             try await state.openInPlace(item: item)
 
             #expect(state.displayedChildren(of: item).map(\.name) == ["folder", "hello world.txt"], "\(state.error ?? "")")
-            let content = Bundle.module.url(forResource: "defaultArchiveContent", withExtension: nil)!
+            let content = Bundle.module.url(forResource: "defaultArchiveContent", withExtension: nil, subdirectory: "TestArchives")!
             #expect(try text(try await quickLook(try row("hello world.txt", in: state), in: state))
                 == text(content.appendingPathComponent("hello world.txt")))
             #expect(!state.canChange(item))

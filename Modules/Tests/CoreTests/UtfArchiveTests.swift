@@ -21,6 +21,7 @@ import Foundation
 @testable import Core
 
 extension AllCoreTests {
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct UtfArchiveTests {
 
         // MARK: Open archives whose *file name* is non-ASCII
@@ -28,7 +29,7 @@ extension AllCoreTests {
         @Test(arguments: ["utf_你好.zip", "папка.zip"])
         func loadUtfNamedArchive7Zip(_ name: String) async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "zip", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "zip", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent(name)
 
             #expect(FileManager.default.fileExists(atPath: url.path))
@@ -45,7 +46,7 @@ extension AllCoreTests {
         @Test(arguments: ["utf_你好.zip", "папка.zip"])
         func loadUtfNamedArchiveXad(_ name: String) async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelectorXad())
-            let folderURL = Bundle.module.url(forResource: "zip", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "zip", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent(name)
 
             #expect(FileManager.default.fileExists(atPath: url.path))
@@ -62,7 +63,7 @@ extension AllCoreTests {
 
         @Test func extractUtfNamedEntry7Zip() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "zip", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "zip", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("utf_你好.zip")
 
             state.open(url: url)

@@ -140,7 +140,7 @@ Pull requests may need rework or some wait time before they can be merged. Openi
 
 **Steps**
 
-1. **Clone the repository** (it uses submodules for vendored dependencies and test archives):
+1. **Clone the repository** (it uses submodules for vendored dependencies):
    ```bash
    git clone --recurse-submodules https://github.com/sarensw/MacPacker.git
    cd MacPacker

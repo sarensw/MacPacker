@@ -32,6 +32,7 @@ private actor OneWrongAnswer {
 }
 
 extension AllCoreTests {
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct SmartExtractionTests {
 
         /// Builds a zip with the given top-level entry names (files or folders)
@@ -430,7 +431,7 @@ extension AllCoreTests {
             let state = newState()
             let answers = OneWrongAnswer()
             state.passwordProvider = { _ in await answers.next() }
-            let zip = try #require(Bundle.module.url(forResource: "password", withExtension: nil))
+            let zip = try #require(Bundle.module.url(forResource: "password", withExtension: nil, subdirectory: "TestArchives"))
                 .appending(path: "zip_zipcrypto.zip")
 
             try await extractFull(state, zip, to: dir, smart: false)
@@ -453,7 +454,7 @@ extension AllCoreTests {
             let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             defer { try? FileManager.default.removeItem(at: dir) }
-            let zip = try #require(Bundle.module.url(forResource: "zip", withExtension: nil))
+            let zip = try #require(Bundle.module.url(forResource: "zip", withExtension: nil, subdirectory: "TestArchives"))
                 .appending(path: "dotUnderscoreDecoy.zip")
 
             try await extractFull(newState(), zip, to: dir, smart: smart)
@@ -471,7 +472,7 @@ extension AllCoreTests {
             let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             defer { try? FileManager.default.removeItem(at: dir) }
-            let tar = try #require(Bundle.module.url(forResource: "defaultArchives", withExtension: nil))
+            let tar = try #require(Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives"))
                 .appending(path: "defaultArchive-dotslash.tar")
 
             try await extractFull(newState(), tar, to: dir, smart: smart)

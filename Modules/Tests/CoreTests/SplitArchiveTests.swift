@@ -21,14 +21,15 @@ import Foundation
 @testable import Core
 
 extension AllCoreTests {
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct SplitArchiveTests {
 
         private func zipDir() -> URL {
-            Bundle.module.url(forResource: "zip", withExtension: nil)!
+            Bundle.module.url(forResource: "zip", withExtension: nil, subdirectory: "TestArchives")!
         }
 
         private func nestedDir() -> URL {
-            Bundle.module.url(forResource: "nested", withExtension: nil)!
+            Bundle.module.url(forResource: "nested", withExtension: nil, subdirectory: "TestArchives")!
         }
 
         private func newState() -> ArchiveState {

@@ -105,7 +105,7 @@ func makeSystemZipFixture(in dir: URL) throws -> URL {
 func copyOfFixture(_ folder: String, _ name: String, in dir: URL) throws -> URL {
     let copy = dir.appendingPathComponent(name)
     try FileManager.default.copyItem(
-        at: Bundle.module.url(forResource: folder, withExtension: nil)!.appendingPathComponent(name), to: copy)
+        at: Bundle.module.url(forResource: folder, withExtension: nil, subdirectory: "TestArchives")!.appendingPathComponent(name), to: copy)
     return copy
 }
 
@@ -216,6 +216,7 @@ func extractWithOurEngine(_ archive: URL, to destination: URL) async throws {
 // MARK: - Writer-level tests (SevenZipArchive.writeArchive)
 
 extension AllCoreTests {
+    @Suite(.enabled(if: testArchivesAvailable))
     struct ZipWriteTests {
 
         @Test(arguments: CompressionOptions.Format.allCases)
@@ -541,6 +542,7 @@ extension AllCoreTests {
 
     // MARK: - State-level tests (create / delete via ArchiveState)
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ZipStateEditTests {
 
         private func makeState() -> ArchiveState {
@@ -2001,7 +2003,7 @@ func extractEverything(_ archive: URL, with reader: ZipReader, to out: URL, pass
 }
 
 func passwordFixture(_ name: String) -> URL {
-    Bundle.module.url(forResource: "password", withExtension: nil)!.appendingPathComponent(name)
+    Bundle.module.url(forResource: "password", withExtension: nil, subdirectory: "TestArchives")!.appendingPathComponent(name)
 }
 
 extension AllCoreTests {
@@ -2010,6 +2012,7 @@ extension AllCoreTests {
     /// keeps byte for byte — right for Save, wrong here: a zip saved as 7z came out
     /// a zip under a `.7z` name, and a Deflate zip saved with LZMA kept Deflate for
     /// everything it already held.
+    @Suite(.enabled(if: testArchivesAvailable))
     struct SaveAsRebuildTests {
 
         /// Big and repetitive enough that every method beats storing: 7-Zip stores an
@@ -2341,7 +2344,7 @@ extension AllCoreTests {
         ) async throws {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
-            let source = Bundle.module.url(forResource: "zip", withExtension: nil)!
+            let source = Bundle.module.url(forResource: "zip", withExtension: nil, subdirectory: "TestArchives")!
                 .appendingPathComponent("appledouble.zip")
             let saved = dir.appendingPathComponent("saved.\(format.rawValue)")
             try SevenZipArchive.writeArchive(
