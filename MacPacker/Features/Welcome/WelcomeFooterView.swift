@@ -11,6 +11,8 @@ import SwiftUI
 struct WelcomeFooterView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.dismissWindow) private var dismissWindow
+    @Environment(\.openSettings) private var openSettings
+    @EnvironmentObject private var appState: AppState
 
     /// Discord's brand color, #5865F2.
     private static let discordBlurple = Color(red: 88 / 255, green: 101 / 255, blue: 242 / 255)
@@ -25,15 +27,14 @@ struct WelcomeFooterView: View {
                 Text(.welcomeJoinDiscord)
             }
 
-            #if !STORE
             Button {
-                openURL(URL(string: "https://www.buymeacoffee.com/sarensw")!)
+                appState.selectedSettingsTab = .support
+                openSettings()
             } label: {
                 Image(systemName: "heart.fill")
                     .foregroundStyle(.orange)
                 Text(.welcomeSupportButton(Constants.appName))
             }
-            #endif
 
             Spacer()
 

@@ -26,7 +26,7 @@ struct OtherApp {
 
 extension BlackFridayDeal {
     /// Whether the welcome window and the More Apps menu show the deal. The
-    /// App Store build leaves it out, as it does "Support MacPacker".
+    /// App Store build leaves it out.
     static var isShown: Bool {
         #if STORE
         return false

@@ -1,0 +1,77 @@
+{
+  "identifier": "9A3C61F2",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "4.99",
+      "familyShareable": false,
+      "internalID": "6700000001",
+      "localizations": [
+        {
+          "description": "A cup for the developer",
+          "displayName": "Coffee",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.sarensx.MacPacker.donation.coffee",
+      "referenceName": "Coffee",
+      "type": "Consumable"
+    }
+  ],
+  "settings": {
+    "_askToBuyEnabled": false,
+    "_billingGracePeriodEnabled": false,
+    "_billingIssuesEnabled": false,
+    "_disableDialogs": false,
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_renewalBillingIssuesEnabled": false,
+    "_storefront": "USA",
+    "_storeKitErrors": [],
+    "_timeRate": 0
+  },
+  "subscriptionGroups": [
+    {
+      "id": "21500001",
+      "localizations": [],
+      "name": "Support",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "billingPlans": [
+            {
+              "billingPlanType": "BILLED_UPFRONT",
+              "commitmentDisplayPrice": "19.99",
+              "displayPrice": "19.99",
+              "internalID": "6700000002_BILLED_UPFRONT",
+              "isEnabled": true
+            }
+          ],
+          "codeOffers": [],
+          "displayPrice": "19.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "6700000002",
+          "introductoryOffers": [],
+          "localizations": [
+            {
+              "description": "Keeps development going all year",
+              "displayName": "Coffee for a Year",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.sarensx.MacPacker.donation.yearly",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Yearly support",
+          "subscriptionGroupID": "21500001",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 6,
+    "minor": 3
+  }
+}
