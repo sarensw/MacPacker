@@ -7,6 +7,7 @@
 
 import Foundation
 import Testing
+import Swift7zip
 @testable import Core
 
 extension AllCoreTests {
@@ -242,6 +243,56 @@ extension AllCoreTests {
             #expect(state.entries.count == 5)
             #expect(state.root?.children?.count == 2)
             #expect(state.root === state.selectedItem)
+        }
+
+        /// Plain text whose characters happen to fall in the Base64 alphabet
+        /// must not open under a non-Base64 or missing extension: 7-Zip flags
+        /// Base64 with kByExtOnlyOpen (#430).
+        @Test(arguments: ["broken.zip", "broken"])
+        func mislabeledTextIsNotOpenedAsBase64(fileName: String) async throws {
+            let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: tempDir) }
+
+            let url = tempDir.appendingPathComponent(fileName)
+            try Data("no zip at all\n".utf8).write(to: url)
+
+            await #expect(throws: SevenZipError.self) {
+                _ = try await Archive7ZipEngine().loadArchive(url: url, passwordResolver: { _ in nil })
+            }
+        }
+
+        /// The same payload under a registered Base64 extension (regardless of
+        /// case) still opens through the Base64 handler (#430).
+        @Test func base64ExtensionRemainsEligibleCaseInsensitively() async throws {
+            let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: tempDir) }
+
+            let url = tempDir.appendingPathComponent("broken.B64")
+            try Data("no zip at all\n".utf8).write(to: url)
+
+            let archive = try SevenZipArchive(url: url)
+            #expect(archive.formatName == "Base64")
+            let result = try await Archive7ZipEngine().loadArchive(url: url, passwordResolver: { _ in nil })
+            #expect(result.items.count == 1)
+        }
+
+        /// Formats without kByExtOnlyOpen still detect by content regardless of
+        /// their filename suffix (#430).
+        @Test func zipWithDifferentSuffixStillListsMembers() async throws {
+            let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: tempDir) }
+
+            let zipURL = try makeSystemZipFixture(in: tempDir)
+            let renamed = tempDir.appendingPathComponent("archive.notazip")
+            try FileManager.default.moveItem(at: zipURL, to: renamed)
+
+            let result = try await Archive7ZipEngine().loadArchive(url: renamed, passwordResolver: { _ in nil })
+            let paths = Set(result.items.values.compactMap(\.virtualPath))
+            #expect(paths.contains("root.txt"))
+            #expect(paths.contains("folder/one.txt"))
         }
     }
 }

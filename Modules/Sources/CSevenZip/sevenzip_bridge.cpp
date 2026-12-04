@@ -316,8 +316,38 @@ public:
     }
 };
 
+/// Extracts the file extension of `sourceName`, or empty when it has none.
+static UString fileExtension(const UString &sourceName) {
+    const UString name = ExtractFileNameFromPath(sourceName);
+    const int dot = name.ReverseFind_Dot();
+    if (dot <= 0 || (unsigned)(dot + 1) >= name.Len())
+        return UString();
+    return UString(name.Ptr((unsigned)(dot + 1)));
+}
+
+/// Whether `extension` matches one of handler `formatIndex`'s registered
+/// extension tokens (case-insensitive, whole-token match).
+static bool handlerMatchesExtension(UInt32 formatIndex, const UString &extension) {
+    if (extension.IsEmpty())
+        return false;
+
+    NWindows::NCOM::CPropVariant propExt;
+    if (GetHandlerProperty2(formatIndex, NArchive::NHandlerPropID::kExtension, &propExt) != S_OK
+        || propExt.vt != VT_BSTR || !propExt.bstrVal)
+        return false;
+
+    UStringVector tokens;
+    SplitString(UString(propExt.bstrVal), tokens);
+    FOR_VECTOR (k, tokens)
+        if (extension.IsEqualTo_NoCase(tokens[k]))
+            return true;
+    return false;
+}
+
 /// Try all registered formats against the given seekable stream, each allowed
 /// to look for its signature in the first `maxCheckStart` bytes.
+/// Handlers flagged kByExtOnlyOpen are only tried when `sourceName` has a
+/// matching registered extension.
 /// Returns S_OK on success with archiveOut set, and formatOut the name 7-Zip
 /// registers the format that opened it under; S_FALSE if no format matched.
 static HRESULT tryOpenStream(
@@ -325,12 +355,25 @@ static HRESULT tryOpenStream(
     CMyComPtr<IInArchive> &archiveOut,
     std::string &formatOut,
     IArchiveOpenCallback *callback,
-    UInt64 maxCheckStart)
+    UInt64 maxCheckStart,
+    const UString &sourceName)
 {
     UInt32 numFormats = 0;
     GetNumberOfFormats(&numFormats);
 
+    const UString extension = fileExtension(sourceName);
+
     for (UInt32 i = 0; i < numFormats; i++) {
+        // Handlers flagged kByExtOnlyOpen (such as Base64) have no magic
+        // header and can accept plain text; 7-Zip restricts automatic opening
+        // to files whose extension matches a registered token (#430).
+        NWindows::NCOM::CPropVariant propFlags;
+        if (GetHandlerProperty2(i, NArchive::NHandlerPropID::kFlags, &propFlags) == S_OK
+            && propFlags.vt == VT_UI4
+            && (propFlags.ulVal & NArcInfoFlags::kByExtOnlyOpen) != 0
+            && !handlerMatchesExtension(i, extension))
+            continue;
+
         NWindows::NCOM::CPropVariant propClassID;
         GetHandlerProperty2(i, NArchive::NHandlerPropID::kClassID, &propClassID);
         if (propClassID.vt != VT_BSTR || !propClassID.bstrVal)
@@ -375,11 +418,12 @@ HRESULT sz_open_stream(
     IInStream *stream,
     CMyComPtr<IInArchive> &archiveOut,
     std::string &formatOut,
-    IArchiveOpenCallback *callback)
+    IArchiveOpenCallback *callback,
+    const UString &sourceName)
 {
     // the start alone, then a search of the first 4 MB
     for (const UInt64 maxCheckStart : {(UInt64)0, (UInt64)1 << 22})
-        if (tryOpenStream(stream, archiveOut, formatOut, callback, maxCheckStart) == S_OK)
+        if (tryOpenStream(stream, archiveOut, formatOut, callback, maxCheckStart, sourceName) == S_OK)
             return S_OK;
     return S_FALSE;
 }
@@ -1250,7 +1294,7 @@ SZArchiveRef sz_open(const char *path, const char *password,
         // Try each registered format on the file stream
         CMyComPtr<IInArchive> firstArchive;
         std::string firstFormat;
-        HRESULT hr = sz_open_stream(handle->fileStream, firstArchive, firstFormat, volCallback);
+        HRESULT hr = sz_open_stream(handle->fileStream, firstArchive, firstFormat, volCallback, handle->sourceName);
         if (hr != S_OK || !firstArchive) {
             if (needs_password_out)
                 *needs_password_out = volCallbackSpec->passwordRequested;
@@ -1320,11 +1364,12 @@ SZArchiveRef sz_open(const char *path, const char *password,
             // split into volumes sits inside the "Split" level, and with its names
             // encrypted it cannot open without one. Stopping short would show the
             // joined volumes as a single file.
+            const UString subName = entryPath(currentArc, mainSubfile, handle->sourceName);
             CMyComPtr<IInArchive> innerArchive;
             std::string innerFormat;
             CNestedOpenCallback *nestedSpec = new CNestedOpenCallback(password);
             CMyComPtr<IArchiveOpenCallback> nestedCallback = nestedSpec;
-            if (sz_open_stream(subStream, innerArchive, innerFormat, nestedCallback) != S_OK) {
+            if (sz_open_stream(subStream, innerArchive, innerFormat, nestedCallback, subName) != S_OK) {
                 if (nestedSpec->passwordRequested) {
                     if (needs_password_out) *needs_password_out = true;
                     if (error_out) *error_out = strdup("The archive header is encrypted");
@@ -1335,7 +1380,7 @@ SZArchiveRef sz_open(const char *path, const char *password,
             }
 
             // the main subfile is what the new level was read from
-            handle->sourceName = entryPath(currentArc, mainSubfile, handle->sourceName);
+            handle->sourceName = subName;
 
             // Push the new level
             SZArchiveLevel level;
