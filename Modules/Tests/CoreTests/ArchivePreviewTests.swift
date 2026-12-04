@@ -14,10 +14,11 @@ import Foundation
 
 extension AllCoreTests {
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchivePreviewTests {
 
         private func fixture(_ folder: String, _ name: String) -> URL {
-            Bundle.module.url(forResource: folder, withExtension: nil)!.appendingPathComponent(name)
+            Bundle.module.url(forResource: folder, withExtension: nil, subdirectory: "TestArchives")!.appendingPathComponent(name)
         }
 
         private func settings() -> UserDefaults {

@@ -15,12 +15,13 @@ import tb
 @testable import Core
 
 extension AllCoreTests {
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct IntegrityTests {
 
         /// `folder/name` in the test bundle.
         private func fixture(_ path: String) -> URL {
             let parts = path.split(separator: "/", maxSplits: 1)
-            return Bundle.module.url(forResource: String(parts[0]), withExtension: nil)!
+            return Bundle.module.url(forResource: String(parts[0]), withExtension: nil, subdirectory: "TestArchives")!
                 .appendingPathComponent(String(parts[1]))
         }
 

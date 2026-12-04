@@ -10,7 +10,7 @@ a Finder and a Quick Look extension.
 
 ```bash
 git submodule update --init --recursive   # required — the build fails without it
-# the test archives: private, so the line above skips them
+# the test archives, if you have access (the line above skips them)
 git submodule update --init --checkout Modules/Tests/CoreTests/TestArchives
 swift test --package-path Modules         # unit tests
 xcodebuild -scheme MacPacker build        # app build; also extracts new UI strings
@@ -18,6 +18,10 @@ xcodebuild -scheme MacPacker build        # app build; also extracts new UI stri
 
 PR CI runs both: `swift test` on the package, and an unsigned `xcodebuild
 build` of the `MacPacker` and `MacPacker Store` schemes.
+
+Without the test archives, as in a fork PR, `swift test` skips the suites that
+need them and runs the rest, `SmokeArchiveTests` included. The maintainer runs
+them all before merging.
 
 Each app build then runs `scripts/check-architectures.sh` as a post-build hook,
 so a bundled Mach-O missing its `arm64` or `x86_64` slice fails the pull
@@ -60,10 +64,16 @@ catalog.
 **Bug fixes start with a failing test** in `Modules/Tests/CoreTests`.
 
 **Archive fixtures live in the `MacPacker-TestArchives` submodule**, never in
-this repository. Do not synthesize a substitute in the test — the quirk under
-fix is usually what a synthetic archive lacks. Order: PR the archive to
-MacPacker-TestArchives, wait for merge, bump the submodule pointer here, then
-the fix. Never contribute archives holding third-party or personal content.
+this repository; only `Modules/Tests/CoreTests/SmokeArchives` does, a few
+formats every clone tests. Tests reach the submodule with
+`subdirectory: "TestArchives"`, and a suite that needs it is marked
+`@Suite(.enabled(if: testArchivesAvailable))`. Do not synthesize a substitute
+in the test — the quirk under fix is usually what a synthetic archive lacks.
+Order: PR the archive to MacPacker-TestArchives, wait for merge, bump the
+submodule pointer here, then the fix. If you can't open a pull request there,
+attach the archive, or the script that builds it, to the issue or the pull
+request and write the test against its path; the maintainer adds it. Never
+contribute archives holding third-party or personal content.
 
 **Link the issue when one exists** in the PR body (`Closes #123`). Do not open
 an issue solely to have something to link.

@@ -10,11 +10,12 @@ import Foundation
 @testable import Core
 
 extension AllCoreTests {
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ZipTests {
         
         @Test func nestedFolders7Zip() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "zip", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "zip", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("nestedFolders.zip")
             
             state.open(url: url)
@@ -46,7 +47,7 @@ extension AllCoreTests {
         
         @Test func nestedFoldersXad() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelectorXad())
-            let folderURL = Bundle.module.url(forResource: "zip", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "zip", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("nestedFolders.zip")
             
             state.open(url: url)

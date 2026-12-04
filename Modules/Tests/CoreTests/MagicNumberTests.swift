@@ -10,6 +10,7 @@ import Testing
 @testable import Core
 
 extension AllCoreTests {
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct MagicNumberTests {
         
         @Test("Test magic numbers", arguments: [
@@ -40,7 +41,7 @@ extension AllCoreTests {
             let ext = arg.0
             let id = arg.1
             let detector = ArchiveTypeDetector(catalog: ArchiveTypeCatalog())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             
             let url = folderURL.appendingPathComponent("defaultArchive.\(ext)")
             

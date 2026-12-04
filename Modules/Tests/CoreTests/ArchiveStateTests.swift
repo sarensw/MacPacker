@@ -14,11 +14,12 @@ extension AllCoreTests {
 
     // MARK: - Open (basic)
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveStateOpenTests {
 
         @Test func openZipFile() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -46,7 +47,7 @@ extension AllCoreTests {
             #expect(!state.canReadArchive)
 
             let opened = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            opened.open(url: Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            opened.open(url: Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
                 .appendingPathComponent("defaultArchive.zip"))
             try await opened.openTask?.value
             #expect(opened.canReadArchive)
@@ -54,7 +55,7 @@ extension AllCoreTests {
 
         @Test func open7zFile() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.7z")
 
             state.open(url: url)
@@ -67,7 +68,7 @@ extension AllCoreTests {
 
         @Test func openTarGzCompound() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.tar.gz")
 
             state.open(url: url)
@@ -91,11 +92,12 @@ extension AllCoreTests {
 
     // MARK: - Open with different engine selectors
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveStateEngineSelectorTests {
 
         @Test func openWith7zipEngine() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -108,7 +110,7 @@ extension AllCoreTests {
 
         @Test func openWithXadEngine() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelectorXad())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -122,11 +124,12 @@ extension AllCoreTests {
 
     // MARK: - loadChildren(sortedBy:)
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveStateLoadChildrenTests {
 
         @Test func loadChildrenWithNilSort() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -140,7 +143,7 @@ extension AllCoreTests {
 
         @Test func loadChildrenAscendingByName() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -162,7 +165,7 @@ extension AllCoreTests {
 
         @Test func loadChildrenDescendingByName() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -190,7 +193,7 @@ extension AllCoreTests {
             Keys.registerDefaults()
 
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -208,7 +211,7 @@ extension AllCoreTests {
 
         @Test func directoriesBeforeFilesInSortedOrder() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -234,11 +237,12 @@ extension AllCoreTests {
 
     // MARK: - openParent()
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveStateOpenParentTests {
 
         @Test func openParentNavigatesBackToRoot() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -260,7 +264,7 @@ extension AllCoreTests {
 
         @Test func openParentOnRootStaysOnRoot() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -277,7 +281,7 @@ extension AllCoreTests {
         /// of a search whose text is gone.
         @Test func openParentOnRootEndsTheSearch() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -300,7 +304,7 @@ extension AllCoreTests {
         /// Back and ⌘↑ go up from a folder, not from the top level.
         @Test func onlyAFolderCanGoUp() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -319,11 +323,12 @@ extension AllCoreTests {
 
     // MARK: - open(item:) for directory
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveStateOpenItemDirectoryTests {
 
         @Test func openDirectoryItem() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -349,11 +354,12 @@ extension AllCoreTests {
 
     // MARK: - clean()
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveStateCleanTests {
 
         @Test func cleanResetsAllState() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -382,7 +388,7 @@ extension AllCoreTests {
         /// drawing (#301).
         @Test func cleanLeavesTheTemporaryFilesToTheCleaner() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             state.open(url: folderURL.appendingPathComponent("defaultArchive.zip"))
             try await state.openTask?.value
             let file = try #require(state.entries.values.first { $0.type == .file })
@@ -400,11 +406,12 @@ extension AllCoreTests {
 
     // MARK: - cancelCurrentOperation()
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveStateCancelTests {
 
         @Test func cancelResetsState() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -422,11 +429,12 @@ extension AllCoreTests {
 
     // MARK: - extractToTemp(item:)
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveStateExtractToTempTests {
 
         @Test func extractFileItemToTemp() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -440,7 +448,7 @@ extension AllCoreTests {
 
         @Test func extractDirectoryItemToTemp() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -455,11 +463,12 @@ extension AllCoreTests {
 
     // MARK: - extract(items:to:)
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveStateExtractItemsTests {
 
         @Test func extractItemsToDestination() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -484,11 +493,12 @@ extension AllCoreTests {
 
     // MARK: - extract(to:) full archive
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveStateExtractFullTests {
 
         @Test func extractFullArchiveDoesNotCrash() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -528,11 +538,12 @@ extension AllCoreTests {
     /// #251 C1. The selection is a set of entries, not of row numbers: the
     /// `..` row and the rows a tree opens no longer shift what a number means.
     /// Where the rows sit is the list's business (`ArchiveOutlineTests`).
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveStateSelectTests {
 
         @Test func selectingAnEntrySelectsIt() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             state.open(url: folderURL.appendingPathComponent("defaultArchive.zip"))
             try await state.openTask?.value
             state.loadChildren()
@@ -545,7 +556,7 @@ extension AllCoreTests {
 
         @Test func selectingSeveralEntriesSelectsThemAll() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             state.open(url: folderURL.appendingPathComponent("defaultArchive.zip"))
             try await state.openTask?.value
             state.loadChildren()
@@ -560,11 +571,12 @@ extension AllCoreTests {
 
     // MARK: - Status tracking
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveStateStatusTests {
 
         @Test func statusCallbackFiresDuringOpen() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             var statuses: [ArchiveStateStatus] = []
@@ -581,7 +593,7 @@ extension AllCoreTests {
 
         @Test func statusIsIdleAfterOpen() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -594,6 +606,7 @@ extension AllCoreTests {
 
     // MARK: - Error handling
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveStateErrorTests {
 
         @Test func openNonexistentFileProducesError() async throws {
@@ -608,7 +621,7 @@ extension AllCoreTests {
 
         @Test func openInvalidArchiveProducesError() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let zipFolder = Bundle.module.url(forResource: "zip", withExtension: nil)!
+            let zipFolder = Bundle.module.url(forResource: "zip", withExtension: nil, subdirectory: "TestArchives")!
             let url = zipFolder.appendingPathComponent("zipVariantInvalid.png")
 
             state.open(url: url)
@@ -623,11 +636,12 @@ extension AllCoreTests {
 
     // MARK: - Multiple opens
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveStateMultipleOpenTests {
 
         @Test func openSecondArchiveResetsAndLoads() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
 
             // Open first archive
             let zipUrl = folderURL.appendingPathComponent("defaultArchive.zip")
@@ -652,7 +666,7 @@ extension AllCoreTests {
 
         @Test func openSameArchiveTwice() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -673,7 +687,7 @@ extension AllCoreTests {
         /// has open brings that window forward instead of loading a second time.
         @Test func anArchiveOpenInAnotherWindowBringsThatWindowForward() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let url = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let url = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
                 .appendingPathComponent("defaultArchive.zip")
             var asked: [URL] = []
             state.focusWindowHolding = { asked.append($0); return true }
@@ -692,6 +706,7 @@ extension AllCoreTests {
 
     // MARK: - Password handling
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveStatePasswordTests {
 
         @Test func openPasswordProtectedArchiveWithProvider() async throws {
@@ -699,7 +714,7 @@ extension AllCoreTests {
             // Was defaultArchive_password.zip, whose password nobody knows —
             // these tests only ever "passed" because a wrong password used to
             // write empty files and report success. Fixture since deleted.
-            let zipFolder = Bundle.module.url(forResource: "password", withExtension: nil)!
+            let zipFolder = Bundle.module.url(forResource: "password", withExtension: nil, subdirectory: "TestArchives")!
             let url = zipFolder.appendingPathComponent("zip_zipcrypto.zip")
 
             state.passwordProvider = { _ in
@@ -718,7 +733,7 @@ extension AllCoreTests {
             // Was defaultArchive_password.zip, whose password nobody knows —
             // these tests only ever "passed" because a wrong password used to
             // write empty files and report success. Fixture since deleted.
-            let zipFolder = Bundle.module.url(forResource: "password", withExtension: nil)!
+            let zipFolder = Bundle.module.url(forResource: "password", withExtension: nil, subdirectory: "TestArchives")!
             let url = zipFolder.appendingPathComponent("zip_zipcrypto.zip")
 
             // No password provider set - should either error or have empty/partial entries
@@ -735,11 +750,12 @@ extension AllCoreTests {
 
     // MARK: - open(item:) for nested archive
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveStateNestedArchiveTests {
 
         @Test func openNestedArchiveItem() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -782,7 +798,7 @@ extension AllCoreTests {
         /// nothing at all.
         @Test func extractOpenedNestedArchiveItself() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             state.open(url: folderURL.appendingPathComponent("defaultArchive.zip"))
             try await state.openTask?.value
 
@@ -815,7 +831,7 @@ extension AllCoreTests {
             let written = destination.appendingPathComponent("NestedArchive.zip")
             #expect(FileManager.default.fileExists(atPath: written.path),
                     "the nested archive itself was not extracted")
-            let fixture = Bundle.module.url(forResource: "defaultArchiveContent", withExtension: nil)!
+            let fixture = Bundle.module.url(forResource: "defaultArchiveContent", withExtension: nil, subdirectory: "TestArchives")!
                 .appendingPathComponent("folder/NestedArchive.zip")
             #expect(try Data(contentsOf: written) == Data(contentsOf: fixture),
                     "the extracted file is not the nested archive")
@@ -836,7 +852,7 @@ extension AllCoreTests {
                 .appendingPathComponent("NestedPackageTests-\(UUID().uuidString)")
             defer { try? FileManager.default.removeItem(at: dir) }
 
-            let fixtures = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let fixtures = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             // The defaultArchives fixture set only ships a .jar; aar and apk are
             // the same zip payload under a different extension, so derive them
@@ -884,7 +900,7 @@ extension AllCoreTests {
             let dir = try makeTempDir()
             defer { try? FileManager.default.removeItem(at: dir) }
             let name = "defaultArchive.\(ext)"
-            let fixture = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!.appendingPathComponent(name)
+            let fixture = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!.appendingPathComponent(name)
             let alone = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
             alone.open(url: fixture)
             try await alone.openTask?.value
@@ -923,7 +939,7 @@ extension AllCoreTests {
         private func open(
             _ package: String, _ place: PackagePlace, in dir: URL, opening: @escaping (URL) -> Void
         ) async throws -> ArchiveState {
-            let fixture = Bundle.module.url(forResource: "pkg", withExtension: nil)!.appendingPathComponent(package)
+            let fixture = Bundle.module.url(forResource: "pkg", withExtension: nil, subdirectory: "TestArchives")!.appendingPathComponent(package)
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
             state.openFileExternally = opening
             switch place {
@@ -1030,6 +1046,7 @@ extension AllCoreTests {
 
     // MARK: - loadChildren edge cases
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveStateLoadChildrenEdgeCaseTests {
 
         @Test func loadChildrenWithNoSelectedItem() async throws {
@@ -1042,7 +1059,7 @@ extension AllCoreTests {
 
         @Test func loadChildrenAfterClean() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -1057,11 +1074,12 @@ extension AllCoreTests {
 
     // MARK: - ArchiveState properties after open
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveStatePropertiesTests {
 
         @Test func propertiesAreCorrectlySetAfterOpen() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.tar")
 
             state.open(url: url)
@@ -1097,11 +1115,12 @@ extension AllCoreTests {
 
     // MARK: - openParent with selectedItems tracking
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveStateOpenParentSelectedItemsTests {
 
         @Test func openParentSetsSelectedItemsToPreviousItem() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -1124,7 +1143,7 @@ extension AllCoreTests {
 
         @Test func openParentOnRootKeepsEmptyOrUnchangedSelectedItems() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)
@@ -1139,11 +1158,12 @@ extension AllCoreTests {
 
     // MARK: - Status text tracking
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveStateStatusTextTests {
 
         @Test func statusTextCallbackFires() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             var texts: [String?] = []
@@ -1161,7 +1181,7 @@ extension AllCoreTests {
 
         @Test func statusTextUpdatedDuringOpen() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             var texts: [String?] = []
@@ -1180,11 +1200,12 @@ extension AllCoreTests {
 
     // MARK: - Extract to temp with XAD engine
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveStateExtractToTempXadTests {
 
         @Test func extractFileItemToTempWithXad() async throws {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelectorXad())
-            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let folderURL = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
             let url = folderURL.appendingPathComponent("defaultArchive.zip")
 
             state.open(url: url)

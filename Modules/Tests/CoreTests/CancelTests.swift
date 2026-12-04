@@ -16,6 +16,7 @@ private final class UnpackedCopy: @unchecked Sendable { var url: URL? }
 
 extension AllCoreTests {
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct CancelTests {
 
         private func openZip(in dir: URL) async throws -> (ArchiveState, URL) {

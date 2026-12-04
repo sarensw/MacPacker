@@ -71,7 +71,7 @@ private let payloadFiles = ["hello world.txt", "folder/README.md", "folder/Neste
 
 /// The original file the archives were built from.
 private func payloadSource(_ path: String) -> URL {
-    Bundle.module.url(forResource: "defaultArchiveContent", withExtension: nil)!
+    Bundle.module.url(forResource: "defaultArchiveContent", withExtension: nil, subdirectory: "TestArchives")!
         .appendingPathComponent(path)
 }
 
@@ -89,14 +89,14 @@ private let symbolPassword = "p@ss w'ord\"$x"
 private let longPassword = String(repeating: "a", count: 200)
 
 private func fixture(_ name: String) -> URL {
-    let folder = Bundle.module.url(forResource: "password", withExtension: nil)!
+    let folder = Bundle.module.url(forResource: "password", withExtension: nil, subdirectory: "TestArchives")!
     return folder.appendingPathComponent(name)
 }
 
 /// One of the `defaultArchive.*` fixtures, which all pack the same payload.
 /// The engine-fallback tests need a format only one engine reads.
 private func defaultArchive(_ ext: String) -> URL {
-    let folder = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+    let folder = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
     return folder.appendingPathComponent("defaultArchive.\(ext)")
 }
 
@@ -119,7 +119,7 @@ private func engines() -> [(name: String, engine: any ArchiveEngine)] {
 /// True once the RAR fixtures have been committed. They can only be built on a
 /// machine with `rar`, so the RAR suite skips rather than fails until then.
 private var rarFixturesAvailable: Bool {
-    FileManager.default.fileExists(atPath: fixture("rar5_aes.rar").path)
+    testArchivesAvailable && FileManager.default.fileExists(atPath: fixture("rar5_aes.rar").path)
 }
 
 extension AllCoreTests {
@@ -128,6 +128,7 @@ extension AllCoreTests {
 
     /// The bug the customer hit: 7-Zip reported success but wrote 0-byte files.
     /// Every one of these asserts the *contents*, never just `fileExists`.
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct PasswordExtractionTests {
 
         /// Every encrypted zip/7z variant, both engines, single-item extraction.
@@ -238,6 +239,7 @@ extension AllCoreTests {
 
     // MARK: - Wrong password
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct WrongPasswordTests {
 
         /// A wrong password must surface as an error. Silently writing a 0-byte
@@ -341,6 +343,7 @@ extension AllCoreTests {
     ///
     /// The time limit only reports a hang; the real guard is the engines'
     /// attempt ceiling, which is why these finish in milliseconds.
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct AlwaysWrongPasswordTests {
 
         @Test(.timeLimit(.minutes(1)), arguments: ["zip_zipcrypto.zip", "zip_aes256.zip", "7z_aes256.7z"])
@@ -401,6 +404,7 @@ extension AllCoreTests {
 
     // MARK: - Cancelling the prompt
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct PasswordCancellationTests {
 
         @Test(arguments: ["zip_zipcrypto.zip", "zip_aes256.zip", "7z_aes256.7z"])
@@ -446,6 +450,7 @@ extension AllCoreTests {
 
     // MARK: - Listing
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct PasswordListingTests {
 
         /// zip and plain-header 7z keep their file names in the clear, so
@@ -546,6 +551,7 @@ extension AllCoreTests {
 
     // MARK: - Partially encrypted archives
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct MixedEncryptionTests {
 
         /// Everything under `folder/` is stored unencrypted next to the encrypted
@@ -622,7 +628,8 @@ extension AllCoreTests {
     /// The suite stays gated on them existing so a fresh submodule checkout that
     /// lacks them skips rather than fails.
     @MainActor
-    @Suite(.enabled(if: rarFixturesAvailable, "RAR fixtures missing — see make_rar_fixtures.sh"))
+    @Suite(.enabled(if: testArchivesAvailable),
+           .enabled(if: rarFixturesAvailable, "RAR fixtures missing — see make_rar_fixtures.sh"))
     struct EncryptedRarTests {
 
         @Test(arguments: [
@@ -725,6 +732,7 @@ extension AllCoreTests {
     /// That whole strip — detection, engine resolution, the loader — had no
     /// coverage, which is how "rar4_encrypted_header.rar: Unsupported or invalid
     /// archive" could be reported while every engine-level test passed.
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ProductionOpenPathTests {
 
         /// Manual mode: the chosen engine is the only engine, exactly as when a
@@ -1032,6 +1040,7 @@ extension AllCoreTests {
 
     // MARK: - Cleanup after a failed extraction
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ExtractionCleanupSafetyTests {
 
         /// The cleanup that removes a half-written file after a failed entry
@@ -1116,6 +1125,7 @@ extension AllCoreTests {
 
     // MARK: - Progress and cancellation on encrypted archives
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct EncryptedProgressTests {
 
         /// Decryption sits between the archive and the progress counters, so
@@ -1174,6 +1184,7 @@ extension AllCoreTests {
 
     // MARK: - Editing an encrypted archive
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct EncryptedEditTests {
 
         /// Deleting an entry rewrites the archive by copying the other entries
@@ -1228,6 +1239,7 @@ extension AllCoreTests {
 
     // MARK: - ArchiveState: caching and re-prompting
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveStatePasswordFlowTests {
 
         /// The password is cached per archive, so a second extraction is silent.

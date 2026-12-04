@@ -14,11 +14,12 @@ import tb
 /// Settings, and the logs of opening it (#413).
 extension AllCoreTests {
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct ArchiveAnalysisTests {
 
         private func fixture(_ path: String) -> URL {
             let parts = path.split(separator: "/", maxSplits: 1)
-            return Bundle.module.url(forResource: String(parts[0]), withExtension: nil)!
+            return Bundle.module.url(forResource: String(parts[0]), withExtension: nil, subdirectory: "TestArchives")!
                 .appendingPathComponent(String(parts[1]))
         }
 
@@ -125,7 +126,7 @@ extension AllCoreTests {
         /// Every archive property 7-Zip reports for the default archives has a
         /// name and a value: a "Property 49" row tells nobody anything.
         @Test func everyArchivePropertyOfTheDefaultArchivesIsNamed() async throws {
-            let folder = try #require(Bundle.module.url(forResource: "defaultArchives", withExtension: nil))
+            let folder = try #require(Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives"))
             let analyzer = analyzer()
             for url in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) {
                 let rows = await analyzer.report(for: url).section("7-Zip archive properties")?.rows ?? []
@@ -185,11 +186,12 @@ extension AllCoreTests {
     }
 
     /// The logs a user exports from Settings say how far an open got (#413).
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct OpenLogTests {
 
         @Test func theStepsOfAnOpenAreInTheExportedLogsInOrder() async throws {
             let since = Date()
-            let url = Bundle.module.url(forResource: "defaultArchives", withExtension: nil)!
+            let url = Bundle.module.url(forResource: "defaultArchives", withExtension: nil, subdirectory: "TestArchives")!
                 .appendingPathComponent("defaultArchive.zip")
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
             state.open(url: url)

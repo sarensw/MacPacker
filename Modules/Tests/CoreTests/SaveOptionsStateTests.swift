@@ -716,6 +716,7 @@ extension AllCoreTests {
 
     // MARK: - Save As through the window
 
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct SaveAsStateTests {
 
         private func encryptedZip(in dir: URL) throws -> URL {
@@ -1133,7 +1134,7 @@ extension AllCoreTests {
             case .sevenZ: state = try await splitSet(.sevenZ, in: dir)
             case .zip: state = try await splitSet(.zip, in: dir)
             case .spanned:
-                let fixtures = Bundle.module.url(forResource: "zip", withExtension: nil)!
+                let fixtures = Bundle.module.url(forResource: "zip", withExtension: nil, subdirectory: "TestArchives")!
                 for part in ["split_pk.z01", "split_pk.z02", "split_pk.zip"] {
                     try FileManager.default.copyItem(at: fixtures.appendingPathComponent(part),
                                                      to: dir.appendingPathComponent(part))

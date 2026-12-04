@@ -20,7 +20,7 @@ jobs:
     uses: LeanBytes/workflows-apple/.github/workflows/distribute-pr.yml@v0.6.14
     secrets:
       # The private test archives (`update = none` in .gitmodules). A fork PR
-      # gets no secrets: it skips them, compiles, and fails the tests that need them.
+      # gets no secrets: it skips them, and so do the tests that need them.
       SUBMODULES_TOKEN: ${{ secrets.SUBMODULES_TOKEN }}
     with:
       runs-on-discover: '["self-hosted","lb_27_xcode"]'

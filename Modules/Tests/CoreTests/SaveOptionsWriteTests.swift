@@ -432,6 +432,7 @@ extension AllCoreTests {
 
     // MARK: - Save As of an encrypted archive
 
+    @Suite(.enabled(if: testArchivesAvailable))
     struct EncryptedSaveAsTests {
 
         private func encryptedSource(in dir: URL) throws -> URL {
@@ -506,6 +507,7 @@ extension AllCoreTests {
 
     // MARK: - Removing from an encrypted archive
 
+    @Suite(.enabled(if: testArchivesAvailable))
     struct EncryptedRemovalTests {
 
         /// Removing a file from a 7z packs what is left of its solid block again,

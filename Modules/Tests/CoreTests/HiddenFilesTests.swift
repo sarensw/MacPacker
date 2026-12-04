@@ -13,6 +13,7 @@ import Testing
 @testable import Core
 
 extension AllCoreTests {
+    @Suite(.enabled(if: testArchivesAvailable))
     @MainActor struct HiddenFilesTests {
 
         /// Opens a fixture from `TestArchives/zip` with hidden files hidden or
@@ -20,7 +21,7 @@ extension AllCoreTests {
         private func open(_ name: String, showsHiddenFiles: Bool = false) async throws -> ArchiveState {
             let state = ArchiveState(catalog: ArchiveTypeCatalog(), engineSelector: ArchiveEngineSelector7zip())
             state.showsHiddenFiles = showsHiddenFiles
-            let folder = try #require(Bundle.module.url(forResource: "zip", withExtension: nil))
+            let folder = try #require(Bundle.module.url(forResource: "zip", withExtension: nil, subdirectory: "TestArchives"))
             state.open(url: folder.appendingPathComponent(name))
             try await state.openTask?.value
             return state
