@@ -254,6 +254,35 @@
                 "cs": "Odmítnutí textových souborů chybně označených jako ZIP"
             },
             "issues": ["430"]
+          },
+          {
+            "type": "fix",
+            "title": {
+                "en": "Cancelling password entry shows no error",
+                "zh-Hans": "取消密码输入后不再显示错误",
+                "fr": "L’annulation du mot de passe n’affiche plus d’erreur",
+                "de": "Passwortabbruch zeigt keinen Fehler mehr",
+                "it": "Nessun errore annullando la password",
+                "ja": "パスワード入力をキャンセルしてもエラーを表示しない",
+                "fa": "لغو ورود رمز عبور دیگر خطا نشان نمی‌دهد",
+                "pl": "Anulowanie hasła nie wyświetla błędu",
+                "pt-BR": "Cancelar a senha não mostra mais erro",
+                "ru": "Отмена ввода пароля больше не показывает ошибку",
+                "uk": "Скасування введення пароля більше не показує помилку",
+                "es-MX": "Cancelar la contraseña ya no muestra un error",
+                "ko": "비밀번호 입력을 취소해도 오류가 표시되지 않음",
+                "nl": "Wachtwoord annuleren toont geen fout meer",
+                "tr": "Şifre girişini iptal etmek artık hata göstermiyor",
+                "vi": "Hủy nhập mật khẩu không còn hiển thị lỗi",
+                "ar": "إلغاء إدخال كلمة المرور لم يعد يعرض خطأ",
+                "ca": "Cancel·lar la contrasenya ja no mostra cap error",
+                "el": "Η ακύρωση κωδικού δεν εμφανίζει σφάλμα",
+                "nb": "Avbrytelse av passordinntasting viser ingen feil",
+                "zh-TW": "取消密碼輸入後不再顯示錯誤",
+                "hi": "पासवर्ड प्रविष्टि रद्द करने पर अब कोई त्रुटि नहीं दिखती",
+                "cs": "Zrušení zadávání hesla už nezobrazuje chybu"
+            },
+            "issues": ["448"]
           }
         ]
       },

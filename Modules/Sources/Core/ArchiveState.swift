@@ -1576,6 +1576,15 @@ extension ArchiveState {
                 // owns the state, so leave it alone.
                 guard generation == self.openGeneration else { return }
                 reset()
+            } catch ArchiveError.passwordCancelled {
+                // Dismissing the prompt is the user's choice, not a failed
+                // open. In particular, do not present "Could not open archive".
+                log.notice("Archive open stopped at a cancelled password prompt", context: [
+                    "file": url.lastPathComponent,
+                    "seconds": String(format: "%.3f", Date().timeIntervalSince(start))
+                ])
+                guard generation == self.openGeneration else { return }
+                reset()
             } catch ArchiveError.invalidArchive(let message) {
                 // Half a dozen different failures land here — undetectable type,
                 // no engine for the type, an engine that can't read this variant,
@@ -1622,17 +1631,31 @@ extension ArchiveState {
         Task {
             do {
                 try await openAsync(item: item)
+            } catch is CancellationError {
+                finishOpeningItemAfterCancellation()
+            } catch ArchiveError.passwordCancelled {
+                finishOpeningItemAfterCancellation()
             } catch {
                 self.error = error.localizedDescription
-                
+
                 self.isBusy = false
                 self.isReloadNeeded = true
                 self.selectedItems = []
-                
+
                 updateStatusText(nil)
                 updateStatus(.done)
             }
         }
+    }
+
+    private func finishOpeningItemAfterCancellation() {
+        // Keep the row and current archive as they were. Cancelling a password
+        // prompt or the open itself needs no error alert or status failure.
+        isBusy = false
+        isReloadNeeded = true
+        selectedItems = []
+        updateStatusText(nil)
+        updateStatus(.done)
     }
     
     public func openAsync(item: ArchiveItem) async throws {
@@ -2026,6 +2049,10 @@ extension ArchiveState {
             } catch let stopped as CancellationError {
                 self.isBusy = false
                 throw stopped
+            } catch ArchiveError.passwordCancelled {
+                // The nested row stays closed and can be opened again. Cancel
+                // already closed the prompt; it is not an archive error.
+                self.isBusy = false
             } catch {
                 if asking || !passwordWasWanted { self.error = error.localizedDescription }
                 self.isBusy = false
