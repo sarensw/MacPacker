@@ -240,6 +240,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         // killed — clear stale extraction caches from previous runs here too
         Task { await CacheCleaner().removeLeftovers() }
 
+        #if STORE
+        Donation.finishTransactions()
+        #endif
+
         // Built before the window manager: the archive windows are handed the
         // compressor and the way to open the quick-compress window, so their
         // content can reach both from the environment.
@@ -406,7 +410,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
             return
         }
         log.notice("Showing welcome window")
-        WelcomeWindowController().show()
+        WelcomeWindowController(appState: appState).show()
         welcomeScreenShownInVersion = Bundle.main.appVersionLong
     }
 

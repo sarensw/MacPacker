@@ -22902,150 +22902,6 @@
         }
       }
     },
-    "feedbackSupport": {
-      "comment": "Hint to the user to support the app's development via some donation",
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ادعموا التطوير..."
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dona suport al desenvolupament…"
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Support the development..."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Entwicklung unterstützen…"
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Υποστήριξη της ανάπτυξης..."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Support the development..."
-          }
-        },
-        "es-mx": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apoya el desarrollo..."
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "از توسعه حمایت کنید..."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Soutenir le développement…"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "विकास में सहयोग करें..."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sostieni lo sviluppo..."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Support the development..."
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "개발 지원하기..."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Steun de ontwikkeling..."
-          }
-        },
-        "no": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Støtt utviklingen..."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wesprzyj rozwój aplikacji…"
-          }
-        },
-        "pt-br": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suporte o desenvolvimento"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Поддержать разработку..."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Geliştirmeye Destek Ol..."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Підтримати розробку..."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hỗ trợ nhà phát triển..."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "赞助我们..."
-          }
-        },
-        "zh-TW": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "贊助開發…"
-          }
-        }
-      }
-    },
     "feedbackTranslate": {
       "comment": "A button label that translates the app.",
       "extractionState": "manual",
@@ -31854,6 +31710,18 @@
         }
       }
     },
+    "settingsSupport": {
+      "comment": "Title of the Settings tab where people donate to the app's development",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support"
+          }
+        }
+      }
+    },
     "settingsToolbarIconColored": {
       "comment": "Choice for the icon of the MacPacker button in Finder's toolbar: the colored app icon",
       "extractionState": "manual",
@@ -32282,6 +32150,138 @@
           "stringUnit": {
             "state": "translated",
             "value": "線條"
+          }
+        }
+      }
+    },
+    "supportBadgeToggle": {
+      "comment": "Checkbox in Settings › Support (App Store version): while the yearly support runs, a coffee mug shows in the archive window's status bar as a thank-you",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coffee badge in the status bar"
+          }
+        }
+      }
+    },
+    "supportCoffeeCount": {
+      "comment": "Accessibility label of the stepper that picks how many coffees to donate at once in Settings › Support (App Store version)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Number of coffees"
+          }
+        }
+      }
+    },
+    "supportIntro": {
+      "comment": "Intro at the top of Settings › Support. %@ is the app's name, MacPacker",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is free for everyone. You can support its development with a coffee."
+          }
+        }
+      }
+    },
+    "supportManageSubscription": {
+      "comment": "Link in Settings › Support (App Store version) to the App Store page where the yearly support is changed or canceled",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage Subscription"
+          }
+        }
+      }
+    },
+    "supportMenuItem": {
+      "comment": "Item in the app menu, below About, that opens the Support tab of Settings, where people donate. %@ is the app name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support %@…"
+          }
+        }
+      }
+    },
+    "supportOneTimeTitle": {
+      "comment": "Heading above the one-time donation in Settings › Support (App Store version): coffees bought once, any number at a time",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-time support"
+          }
+        }
+      }
+    },
+    "supportPerYear": {
+      "comment": "Button that starts the yearly support. %@ is the price, for example $19.99.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / year"
+          }
+        }
+      }
+    },
+    "supportRestorePurchases": {
+      "comment": "Button in Settings › Support (App Store version) that brings back a yearly support bought on another Mac or before a reinstall. Use Apple's own term for Restore Purchases",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore Purchases"
+          }
+        }
+      }
+    },
+    "supportStoreUnavailable": {
+      "comment": "Shown in Settings › Support (App Store version) instead of the donations when they could not be loaded, for example without internet",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The App Store can't be reached."
+          }
+        }
+      }
+    },
+    "supportThanks": {
+      "comment": "Shown in Settings › Support after a donation, and as the tooltip of the coffee mug in the status bar while the yearly support runs",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thank you!"
+          }
+        }
+      }
+    },
+    "supportYearlyTitle": {
+      "comment": "Heading above the yearly subscription in Settings › Support (App Store version): a donation renewed every year that unlocks nothing",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yearly support"
           }
         }
       }

@@ -77,28 +77,6 @@ struct AboutSettingsView: View {
                     Text(verbatim: "No warranty. See LICENSE for details.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                    
-                    #if !STORE
-                    Text(.feedbackSupport)
-                        .fontWeight(.semibold)
-                        .padding(.top, 14)
-                    HStack {
-                        Image("BuyMeCoffee")
-                            .resizable()
-                            .aspectRatio(contentMode: .fit)
-                            .frame(height: 32)
-                            .onTapGesture {
-                                openURL(URL(string: "https://www.buymeacoffee.com/sarensw")!)
-                            }
-                        Image("Paypal")
-                            .resizable()
-                            .aspectRatio(contentMode: .fit)
-                            .frame(height: 32)
-                            .onTapGesture {
-                                openURL(URL(string: "https://www.paypal.com/donate/?hosted_button_id=KM8GA7MJMYNQN")!)
-                            }
-                    }
-                    #endif
                 }
                 .padding(.leading, 24)
             }
