@@ -23,7 +23,7 @@ struct DebugSettingsView: View {
                 
                 VStack(alignment: .leading) {
                     Button {
-                        WelcomeWindowController().show()
+                        WelcomeWindowController(appState: appState).show()
                     } label: {
                         Text(verbatim: "Show Welcome window")
                     }

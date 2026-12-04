@@ -56,6 +56,12 @@ struct MacPackerApp: App {
                 } label: {
                     Text(.commonAbout(Bundle.main.displayName))
                 }
+                Button {
+                    appDelegate.appState.selectedSettingsTab = .support
+                    openSettings()
+                } label: {
+                    Text(.supportMenuItem(Constants.appName))
+                }
             }
 #if !STORE
             CommandGroup(after: .appInfo) {

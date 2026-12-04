@@ -6,11 +6,18 @@
 //
 
 import Core
+#if STORE
+import StoreKit
+#endif
 import SwiftUI
 
 struct StatusBarView: View {
     @Environment(\.openURL) var openURL
     @EnvironmentObject var archiveState: ArchiveState
+    #if STORE
+    @AppStorage(Donation.badgeKey) private var showsSupportBadge = true
+    @State private var isSupporting = false
+    #endif
     
     var typeName: String? {
         if let comp = archiveState.compositionType {
@@ -135,9 +142,22 @@ struct StatusBarView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             }
+
+            #if STORE
+            // the yearly support's thank-you, see Settings › Support
+            if isSupporting && showsSupportBadge {
+                Image(systemName: "mug.fill")
+                    .foregroundStyle(.secondary)
+                    .help(Text(.supportThanks))
+                    .accessibilityLabel(Text(.supportThanks))
+            }
+            #endif
         }
         .padding(.windowSafeHorizontal)
         .frame(height: 27)
+        #if STORE
+        .currentEntitlementTask(for: Donation.yearly) { isSupporting = Donation.isSupporting($0) }
+        #endif
     }
 
     /// Where a file dragged over the window goes, or why it can't (#251 G2).
