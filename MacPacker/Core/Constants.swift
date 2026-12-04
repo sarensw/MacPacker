@@ -27,6 +27,14 @@ class Constants {
     static let privacyURL: URL = URL(string: "https://github.com/sarensw/MacPacker/blob/main/PRIVACY.md")!
     static let termsURL: URL = URL(string: "https://github.com/sarensw/MacPacker/blob/main/TERMS.md")!
     static let imprintURL: URL = URL(string: "https://macpacker.app/imprint")!
+
+    // MARK: Donations
+    static let buyMeACoffeeURL: URL = URL(string: "https://www.buymeacoffee.com/sarensw")!
+    static let payPalURL: URL = URL(string: "https://www.paypal.com/donate/?hosted_button_id=KM8GA7MJMYNQN")!
+    static let koFiURL: URL = URL(string: "https://ko-fi.com/sarensw")!
+    static let gitHubSponsorsURL: URL = URL(string: "https://github.com/sponsors/sarensw")!
+    /// The App Store's page to manage or cancel a subscription.
+    static let manageSubscriptionsURL: URL = URL(string: "itms-apps://apps.apple.com/account/subscriptions")!
     
     // MARK: Other products
     public static let otherAppMacPacker: String = "MacPacker"

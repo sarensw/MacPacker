@@ -25,10 +25,10 @@ struct SupportSettingsView: View {
             InAppSupportView()
             #else
             HStack(spacing: 8) {
-                donationLink("BuyMeCoffee", name: "Buy Me a Coffee", url: "https://www.buymeacoffee.com/sarensw")
-                donationLink("Paypal", name: "PayPal", url: "https://www.paypal.com/donate/?hosted_button_id=KM8GA7MJMYNQN")
-                donationLink("KoFi", name: "Ko-fi", url: "https://ko-fi.com/sarensw")
-                Link(destination: URL(string: "https://github.com/sponsors/sarensw")!) {
+                donationLink("BuyMeCoffee", name: "Buy Me a Coffee", url: Constants.buyMeACoffeeURL)
+                donationLink("Paypal", name: "PayPal", url: Constants.payPalURL)
+                donationLink("KoFi", name: "Ko-fi", url: Constants.koFiURL)
+                Link(destination: Constants.gitHubSponsorsURL) {
                     // GitHub has no button image: its mark on GitHub's dark, #24292F
                     Label { Text(verbatim: "GitHub Sponsors") } icon: { Image("github.fill") }
                         .font(.system(size: 12, weight: .semibold))
@@ -47,8 +47,8 @@ struct SupportSettingsView: View {
     }
 
     #if !STORE
-    private func donationLink(_ image: String, name: String, url: String) -> some View {
-        Link(destination: URL(string: url)!) {
+    private func donationLink(_ image: String, name: String, url: URL) -> some View {
+        Link(destination: url) {
             Image(image)
                 .resizable()
                 .aspectRatio(contentMode: .fit)
@@ -70,8 +70,6 @@ enum Donation {
     static let coffee = "com.sarensx.MacPacker.donation.coffee"
     /// Whether the status bar shows the coffee mug while the yearly support runs.
     static let badgeKey = "showsSupportBadge"
-
-    static let manageSubscriptionsURL = URL(string: "itms-apps://apps.apple.com/account/subscriptions")!
 
     /// Whether the yearly support runs, from `currentEntitlementTask(for: yearly)`.
     static func isSupporting(_ state: EntitlementTaskState<VerificationResult<StoreKit.Transaction>?>) -> Bool {
@@ -144,7 +142,7 @@ private struct InAppSupportView: View {
             }
 
             if isSupporting {
-                Link(.supportManageSubscription, destination: Donation.manageSubscriptionsURL)
+                Link(.supportManageSubscription, destination: Constants.manageSubscriptionsURL)
             } else {
                 Button(.supportRestorePurchases) { restore() }
                     .buttonStyle(.link)
