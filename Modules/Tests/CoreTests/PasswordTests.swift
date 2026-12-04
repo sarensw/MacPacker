@@ -922,16 +922,13 @@ extension AllCoreTests {
             )
         }
 
-        /// Cancelling the prompt on the *fallback* engine must stay a
-        /// cancellation.
+        /// Cancelling the prompt on the *fallback* engine is a user cancellation,
+        /// not an invalid-archive error or an alert.
         ///
-        /// The fallback loop swallowed every error from a candidate engine and
-        /// then reported the original engine's reason, so dismissing the password
-        /// prompt came back as "Could not open … with the XAD engine" — blaming
-        /// an engine the user never saw, for a file that is perfectly readable.
-        /// Task cancellation and real extraction errors were lost the same way.
+        /// The fallback loop must not turn it into the original engine's reason,
+        /// and the open state must leave both error surfaces empty (#448).
         @Test(.enabled(if: rarFixturesAvailable, "RAR fixtures missing"))
-        func cancellingThePromptOnTheFallbackEngineIsNotReportedAsInvalid() async throws {
+        func cancellingThePromptOnTheFallbackEngineIsNotReportedAsAnError() async throws {
             // XAD is the default and cannot open a header-encrypted archive, so
             // the loader falls back to 7-Zip, which needs the password to list.
             let state = automaticState(defaultEngine: .xad, for: "rar")
@@ -941,15 +938,8 @@ extension AllCoreTests {
             try await state.openTask?.value
 
             #expect(state.hasArchive == false)
-            let message = try #require(state.error, "no reason reported")
-            #expect(
-                message.localizedCaseInsensitiveContains("cancel"),
-                "cancelling was not reported as a cancellation — got \(message)"
-            )
-            #expect(
-                message.localizedCaseInsensitiveContains("XAD") == false,
-                "blamed the engine the user never chose — got \(message)"
-            )
+            #expect(state.error == nil, "Cancel left an error behind: \(state.error ?? "nil")")
+            #expect(state.openError == nil, "Cancel presented an open-error alert")
         }
 
         /// A failed open has to leave something the window can show.
